@@ -28,8 +28,11 @@ namespace AstroCore.EditorTools
         public const float StructureScale = 5f;
         public const float MapScale = 20f;
 
-        // Ana Üs Dünya Konumu ve Boyutları
-        public static readonly Vector3 BaseWorldOrigin = new Vector3(0f, 0f, 1.40f * StructureScale);
+        // Ana Üs Dünya Konumu ve Boyutları (Kuzey Kutbu düz platosunun tam merkezinde — 4 köşe de sıfır sarkma!)
+        public static readonly Vector3 BaseWorldOrigin = new Vector3(0f, 0f, 1.5f);
+        private const string BlenderBaseFbxPath = "Assets/_Game/Art/Models/ColonyBase/ColonyBase_Blender.fbx";
+        private const string BlenderMatDir = "Assets/_Game/Art/Materials/Colony3D/BlenderBase";
+        private const float BlenderBaseChildScale = 0.90f; // 5.0 * 0.90 = 4.50x dünya ölçeği!
 
         // Küre üzerindeki tüm dağlar, kanyonlar, kraterler ve madenlerin çakışmaması için 3D (x, y, z, yarıçap) kayıt listesi
         private static readonly List<Vector4> OccupiedSphereFeatures = new List<Vector4>(220);
@@ -164,12 +167,12 @@ namespace AstroCore.EditorTools
             globeMc.sharedMesh = meshes["Planet_Sphere"];
 
             OccupiedSphereFeatures.Clear();
-            // Kuzey Kutbu Ana Üssü, Ön Avlu, Roket Rampası ve 2 Başlangıç Madeni için açıklık rezervasyonu
-            OccupiedSphereFeatures.Add(new Vector4(BaseWorldOrigin.x, BaseWorldOrigin.y, BaseWorldOrigin.z, 38f));
-            OccupiedSphereFeatures.Add(new Vector4(0f, 0f, -15f, 22f));
-            Vector3 reservedPad = SphericalPlanetMath.ProjectToSurface(new Vector3(-42f, 0f, 18f));
-            Vector3 reservedMine1 = SphericalPlanetMath.ProjectToSurface(new Vector3(-38f, 0f, -27f));
-            Vector3 reservedMine2 = SphericalPlanetMath.ProjectToSurface(new Vector3( 37f, 0f, -28f));
+            // Kuzey Kutbu Ana Üssü (Yeni Blender Üs ~49x45m), Ön Avlu, Roket Rampası ve 2 Başlangıç Madeni için açıklık rezervasyonu
+            OccupiedSphereFeatures.Add(new Vector4(BaseWorldOrigin.x, BaseWorldOrigin.y, BaseWorldOrigin.z, 43f));
+            OccupiedSphereFeatures.Add(new Vector4(0f, 0f, -25f, 24f));
+            Vector3 reservedPad = SphericalPlanetMath.ProjectToSurface(new Vector3(-44f, 0f, 18f));
+            Vector3 reservedMine1 = SphericalPlanetMath.ProjectToSurface(new Vector3(-38f, 0f, -29f));
+            Vector3 reservedMine2 = SphericalPlanetMath.ProjectToSurface(new Vector3( 37f, 0f, -30f));
             OccupiedSphereFeatures.Add(new Vector4(reservedPad.x, reservedPad.y, reservedPad.z, 21f));
             OccupiedSphereFeatures.Add(new Vector4(reservedMine1.x, reservedMine1.y, reservedMine1.z, 21f));
             OccupiedSphereFeatures.Add(new Vector4(reservedMine2.x, reservedMine2.y, reservedMine2.z, 21f));
@@ -228,14 +231,14 @@ namespace AstroCore.EditorTools
             var propsRoot = new GameObject("SphericalDesertDetails");
             propsRoot.transform.SetParent(envRoot.transform, false);
 
-            // Üs avlusu yakınındaki parlayan kristal öbekleri ve çakıl taşları
-            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-2.65f * StructureScale, 0f, -1.55f * StructureScale)), 1.00f * StructureScale, m["GlowGold"], m["GlowOrange"]);
-            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3( 4.15f * StructureScale, 0f, -0.55f * StructureScale)), 0.95f * StructureScale, m["GlowGold"], m["GlowMagenta"]);
-            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-4.55f * StructureScale, 0f,  1.20f * StructureScale)), 0.85f * StructureScale, m["GlowViolet"], m["GlowOrange"]);
+            // Üs avlusu yakınındaki parlayan kristal öbekleri ve çakıl taşları (Yeni geniş üs platformunun dışına konumlandırıldı!)
+            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-28.5f, 0f, -18.5f)), 1.00f * StructureScale, m["GlowGold"], m["GlowOrange"]);
+            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3( 29.0f, 0f, -14.5f)), 0.95f * StructureScale, m["GlowGold"], m["GlowMagenta"]);
+            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-32.0f, 0f,  10.0f)), 0.85f * StructureScale, m["GlowViolet"], m["GlowOrange"]);
 
-            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_A", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-16f, 0f, -10f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
-            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_B", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3( 18f, 0f, -26f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
-            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_C", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-28f, 0f,  28f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
+            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_A", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-20f, 0f, -31f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
+            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_B", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3( 22f, 0f, -33f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
+            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_C", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-31f, 0f,  31f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
 
             Material[] patchPrimaries = { m["GlowCyan"], m["GlowGold"], m["GlowViolet"], m["GlowEmerald"] };
             Material[] patchAccents = { m["GlowOrange"], m["GlowMagenta"], m["GlowCyan"] };
@@ -244,8 +247,8 @@ namespace AstroCore.EditorTools
             {
                 Vector3 dir = SampleRandomUnitSphere(envRng);
                 Vector3 surfPos = SphericalPlanetMath.GetSurfacePointFromNormal(dir, 0f);
-                // Yalnızca Ana Koloni Üssü iç zemininden uzak tut
-                if (Vector3.Distance(surfPos, BaseWorldOrigin) < 34f) continue;
+                // Yeni geniş Ana Koloni Üssü platformu ve ön avlusundan uzak tut
+                if (Vector3.Distance(surfPos, BaseWorldOrigin) < 42f) continue;
 
                 if (k % 4 == 0)
                 {
@@ -380,7 +383,7 @@ namespace AstroCore.EditorTools
 
             if (launchpad != null)
             {
-                Vector3 rawPad = new Vector3(-8.4f, 0f, 3.6f) * StructureScale;
+                Vector3 rawPad = new Vector3(-8.8f, 0f, 3.6f) * StructureScale;
                 Vector3 padNormal = SphericalPlanetMath.GetSurfaceNormal(rawPad);
                 launchpad.transform.position = SphericalPlanetMath.GetSurfacePointFromNormal(padNormal, -0.16f);
                 launchpad.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(padNormal, 0f);
@@ -436,146 +439,170 @@ namespace AstroCore.EditorTools
             var baseCtrl = baseGo.AddComponent<ColonyBaseController>();
 
             // =========================================================================
-            // A. İÇ MEKAN VE KESİT (CUTAWAY) BÖLÜMÜ — RESİM 3 İLE BİREBİR AYNI!
+            // YENİ BLENDER ANA ÜS MODELİ (ıdleüs.blend -> ColonyBase_Blender.fbx)
             // =========================================================================
-            var interiorRoot = new GameObject("InteriorRoomRoot");
-            interiorRoot.transform.SetParent(baseGo.transform, false);
-
-            // 1. Modüler İç Zemin + Çevre Neon Camgöbeği Şerit + Silo Çevresi Neon Çizgi
-            MeshPart("FloorSlab", meshes["BevelBox_Flat"], interiorRoot.transform, new Vector3(0f, 0.08f, 0.55f), Vector3.zero, new Vector3(7.90f, 0.16f, 6.35f), m["SlateTrim"]);
-            MeshPart("FloorTiles", meshes["BevelBox_Flat"], interiorRoot.transform, new Vector3(0f, 0.15f, 0.55f), Vector3.zero, new Vector3(7.46f, 0.06f, 5.92f), m["FloorTile"]);
-
-            // Çevreleyen parlak camgöbeği zemin konturu (Resim 3!)
-            MeshPart("FloorNeon_N", meshes["BevelBox_Flat"], interiorRoot.transform, new Vector3(0f, 0.175f, 3.44f), Vector3.zero, new Vector3(7.36f, 0.03f, 0.09f), m["GlowCyan"]);
-            MeshPart("FloorNeon_E", meshes["BevelBox_Flat"], interiorRoot.transform, new Vector3(3.66f, 0.175f, 0.55f), Vector3.zero, new Vector3(0.09f, 0.03f, 5.82f), m["GlowCyan"]);
-            MeshPart("FloorNeon_W", meshes["BevelBox_Flat"], interiorRoot.transform, new Vector3(-3.66f, 0.175f, 0.55f), Vector3.zero, new Vector3(0.09f, 0.03f, 5.82f), m["GlowCyan"]);
-            MeshPart("FloorNeon_SL", meshes["BevelBox_Flat"], interiorRoot.transform, new Vector3(-2.52f, 0.175f, -2.34f), Vector3.zero, new Vector3(2.32f, 0.03f, 0.09f), m["GlowCyan"]);
-            MeshPart("FloorNeon_SR", meshes["BevelBox_Flat"], interiorRoot.transform, new Vector3( 2.28f, 0.175f, -2.34f), Vector3.zero, new Vector3(2.80f, 0.03f, 0.09f), m["GlowCyan"]);
-
-            // Kesit (Cutaway) modunda görünen alçak beyaz ön bordür duvarları + Arka duvarlar (Dışarıdayken gizlenir ki Kubbe silüeti 1:1 temiz kalsın!)
-            var cutawayWallsOnly = new GameObject("InteriorCutawayWallsGroup");
-            cutawayWallsOnly.transform.SetParent(interiorRoot.transform, false);
-
-            MeshPart("CutawayCurb_SL", meshes["BevelBox_Unit"], cutawayWallsOnly.transform, new Vector3(-2.62f, 0.28f, -2.48f), Vector3.zero, new Vector3(2.45f, 0.34f, 0.34f), m["CeramicWhite"]);
-            MeshPart("CutawayCurb_SR", meshes["BevelBox_Unit"], cutawayWallsOnly.transform, new Vector3( 2.38f, 0.28f, -2.48f), Vector3.zero, new Vector3(2.95f, 0.34f, 0.34f), m["CeramicWhite"]);
-            MeshPart("CutawayCurb_W_Front", meshes["BevelBox_Unit"], cutawayWallsOnly.transform, new Vector3(-3.82f, 0.28f, -1.55f), Vector3.zero, new Vector3(0.34f, 0.34f, 1.95f), m["CeramicWhite"]);
-
-            // 2. Uzun Kesit Arka Duvarlar (+Z Kuzey Duvarı ve +X Doğu Duvarı — Resim 3'te tam boy durur!)
-            BuildInteriorBackWalls(cutawayWallsOnly.transform, meshes, m);
-            cutawayWallsOnly.SetActive(false);
-
-            // 3. Sol-Ön Kemerli Yan Kapı Bölmesi (Hem Resim 2 dışta hem Resim 3 kesitte sol önde durur!)
-            BuildLeftSideBulkheadHatch(interiorRoot.transform, meshes, m, new Vector3(-3.82f, 0f, 0.25f));
-
-            // 4. MERKEZ 4'LÜ ŞEFFAF CAM CEVHER DEPOLAMA SİLOLARI (2x2 Cluster — Resim 3'ün Kalbi!)
-            var siloClusterRoot = new GameObject("CentralGlassSilos");
-            siloClusterRoot.transform.SetParent(interiorRoot.transform, false);
-            siloClusterRoot.transform.localPosition = new Vector3(-0.32f, 0.18f, 0.88f);
-            // 1. Şahıs crosshair etkileşimi için temiz collider
-            EnsureBoxCollider(siloClusterRoot, new Vector3(0f, 1.15f, 0f), new Vector3(3.35f, 2.35f, 3.35f));
-
-            MeshPart("SiloPadBase", meshes["BevelBox_Flat"], siloClusterRoot.transform, new Vector3(0f, 0.04f, 0f), Vector3.zero, new Vector3(3.35f, 0.09f, 3.35f), m["SlateTrim"]);
-            MeshPart("SiloPadRing", meshes["Torus_Outer"], siloClusterRoot.transform, new Vector3(0f, 0.06f, 0f), Vector3.zero, new Vector3(1.02f, 0.6f, 1.02f), m["GlowCyan"]);
-
-            Vector3[] siloOffsets =
+            GameObject fbxPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlenderBaseFbxPath);
+            if (fbxPrefab == null)
             {
-                new Vector3(-0.74f, 0.08f, -0.74f), // Sol-Ön: Bakır / Ham Kızıl Cevher
-                new Vector3( 0.74f, 0.08f, -0.74f), // Sağ-Ön: Parlayan Altın Kristal
-                new Vector3(-0.74f, 0.08f,  0.74f), // Sol-Arka: Turkuaz / Zümrüt Kristal
-                new Vector3( 0.74f, 0.08f,  0.74f), // Sağ-Arka: Ametist / Yakut Kristal
-            };
-            Material[] pilePrimaryMats = { m["OreCopperRaw"], m["GlowGold"], m["GlowEmerald"], m["GlowViolet"] };
-            Material[] pileAccentMats  = { m["GlowOrange"],   m["GlowOrange"], m["GlowCyan"],   m["GlowMagenta"] };
+                Debug.LogError($"[ColonyWorldVisualBuilder] Blender üs modeli bulunamadı: {BlenderBaseFbxPath}");
+                return;
+            }
+
+            Dictionary<string, Material> bMats = EnsureBlenderBaseMaterials();
+
+            var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(fbxPrefab);
+            modelInstance.name = "BlenderColonyBaseModel";
+            modelInstance.transform.SetParent(baseGo.transform, false);
+            // 180° Y dönüşü ile ön garaj girişi -Z (oyuncu avlusuna) bakar; X = -0.36 kaydırması garaj kapısını tam X = 0 eksenine hizalar!
+            modelInstance.transform.localPosition = new Vector3(-0.36f, 0f, 0f);
+            modelInstance.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            modelInstance.transform.localScale = Vector3.one * BlenderBaseChildScale;
+
+            // Tüm 365 mesh renderer'daki Blender materyallerini eksiksiz URP PBR / Şeffaf Cam / HDR Neon materyallere bağla!
+            ApplyBlenderMaterialsRecursively(modelInstance.transform, bMats);
+
+            Transform exteriorDomeGroup = FindDeepChild(modelInstance.transform, "ExteriorDomeCutaway");
+            Transform interiorRoomRoot = FindDeepChild(modelInstance.transform, "InteriorRoomRoot");
+            Transform doorLeftWing = FindDeepChild(modelInstance.transform, "DoorLeftWing");
+            Transform doorRightWing = FindDeepChild(modelInstance.transform, "DoorRightWing");
+            Transform sideDoorLeftWing = FindDeepChild(modelInstance.transform, "SideDoorLeftWing");
+            Transform sideDoorRightWing = FindDeepChild(modelInstance.transform, "SideDoorRightWing");
+            Transform cartInnerRoot = FindDeepChild(modelInstance.transform, "CartInnerRoot");
+            Transform laserBotRig = FindDeepChild(modelInstance.transform, "InteriorLaserBotRig");
+            Transform intConvBeltTf = FindDeepChild(modelInstance.transform, "Int_Conv_Belt");
+            Transform extConvBeltTf = FindDeepChild(modelInstance.transform, "Conveyor_Belt");
+
+            // İç garaj cevher arabasını yürüme koridorunun yan şeridine hafif kaydır ki FPS yürüyüş yolu geniş olsun
+            if (cartInnerRoot != null)
+            {
+                cartInnerRoot.localPosition += new Vector3(-0.42f, 0f, 0.12f);
+            }
+
+            // 1. 4'LÜ İÇ CAM SİLO CEVHER YIĞINLARI — Taban Pivotlu Dinamik Yükselme!
+            Transform siloPile2 = FindDeepChild(modelInstance.transform, "InteriorSiloPile_2");
+            if (siloPile2 != null && interiorRoomRoot != null)
+            {
+                var silo2Ores = new List<Transform>();
+                for (int i = 0; i < interiorRoomRoot.childCount; i++)
+                {
+                    Transform ch = interiorRoomRoot.GetChild(i);
+                    if (ch.name.StartsWith("Int_Silo2_Ore_")) silo2Ores.Add(ch);
+                }
+                foreach (Transform oreCh in silo2Ores)
+                {
+                    oreCh.SetParent(siloPile2, true);
+                }
+            }
 
             var orePiles = new Transform[4];
             for (int i = 0; i < 4; i++)
             {
-                orePiles[i] = BuildSingleGlassSilo(
-                    siloClusterRoot.transform,
-                    $"GlassSilo_{i + 1}",
-                    siloOffsets[i],
-                    meshes,
-                    m,
-                    pilePrimaryMats[i],
-                    pileAccentMats[i]);
+                Transform rawPile = FindDeepChild(modelInstance.transform, $"InteriorSiloPile_{i + 1}");
+                if (rawPile == null) continue;
+                orePiles[i] = WrapWithBottomPivot(rawPile, $"SiloPilePivot_{i + 1}", baseFloorLocalY: 0.58f);
             }
 
-            // 5. İki Hareketli Konveyör Bandı (Sol-Ön Giriş Bandı & Sağ-Arka Çıkış Bandı — Resim 3!)
-            Transform[] convIn = BuildConveyorBelt(
-                interiorRoot.transform, "Conveyor_Intake",
-                new Vector3(-2.35f, 0.18f, -0.05f), 90f,
-                meshes, m, m["OreCopperRaw"], m["GlowGold"]);
+            // Lazer İşleme Robotunu taban eklem pivotuna bağla (İç maden rayını tarar!)
+            Transform laserBotPivot = null;
+            if (laserBotRig != null)
+            {
+                laserBotPivot = WrapWithCustomPivot(laserBotRig, "InteriorLaserBotPivot", new Vector3(2.20f, 0.63f, -0.73f));
+            }
 
-            Transform[] convOut = BuildConveyorBelt(
-                interiorRoot.transform, "Conveyor_Output",
-                new Vector3(1.38f, 0.18f, 1.95f), 0f,
-                meshes, m, m["GlowGold"], m["GlowCyan"]);
+            // 2. HAREKETLİ İÇ & DIŞ MADEN TAŞIMA RAYLARI (Cevherler + Hareketli Ray Çıtaları + Kayan Bant UV!)
+            Transform intOreGroup = FindDeepChild(modelInstance.transform, "InteriorConveyorOres");
+            Transform extOreGroup = FindDeepChild(modelInstance.transform, "ExteriorConveyorOres");
 
-            // 6. Sağ-Ön Kavisli Hologram Komuta ve Depo Konsolu (Resim 3'te karakterin başında durduğu konsol!)
-            var consoleRoot = new GameObject("HoloCommandConsole");
-            consoleRoot.transform.SetParent(interiorRoot.transform, false);
-            consoleRoot.transform.localPosition = new Vector3(1.05f, 0.18f, -0.45f);
-            consoleRoot.transform.localRotation = Quaternion.Euler(0f, 140f, 0f);
+            Transform[] convIn = CollectSortedChildren(intOreGroup, out Vector3[] inBakedCenters);
+            Transform[] convOut = CollectSortedChildren(extOreGroup, out Vector3[] outBakedCenters);
 
-            MeshPart("ConsoleDesk", meshes["CurvedDesk"], consoleRoot.transform, Vector3.zero, Vector3.zero, Vector3.one, m["CeramicWhite"]);
-            MeshPart("ConsoleBaseTrim", meshes["CurvedDesk"], consoleRoot.transform, new Vector3(0f, -0.02f, 0f), Vector3.zero, new Vector3(0.98f, 0.32f, 0.98f), m["SlateTrim"]);
-            MeshPart("HoloCurvedDisplay", meshes["CurvedHoloScreen"], consoleRoot.transform, new Vector3(0f, 0.78f, 0f), Vector3.zero, Vector3.one, m["HoloScreen"]);
+            Material slatMat = bMats.TryGetValue("Mat_LightGrey", out Material lgMat) ? lgMat : m["AlloySilver"];
+            Material slatAccentMat = bMats.TryGetValue("Mat_CyanSoft", out Material csMat) ? csMat : m["GlowCyan"];
 
-            var consoleStandSpot = new GameObject("ConsoleStandAnchor");
-            consoleStandSpot.transform.SetParent(interiorRoot.transform, false);
-            consoleStandSpot.transform.localPosition = new Vector3(2.15f, 0.18f, -1.45f);
+            // İç mekan konveyör rayı üstünde kesintisiz kayan 8 adet taşıma çıtası
+            var inSlatsRoot = new GameObject("InteriorRailSlats");
+            inSlatsRoot.transform.SetParent(modelInstance.transform, false);
+            var intakeSlats = new Transform[8];
+            for (int i = 0; i < intakeSlats.Length; i++)
+            {
+                var slatGo = new GameObject($"IntRailSlat_{i}");
+                slatGo.transform.SetParent(inSlatsRoot.transform, false);
+                slatGo.transform.localPosition = new Vector3(Mathf.Lerp(2.88f, 1.62f, i / (float)intakeSlats.Length), 0.676f, -0.10f);
+                MeshPart("Bar", meshes["BevelBox_Flat"], slatGo.transform, Vector3.zero, Vector3.zero, new Vector3(0.055f, 0.016f, 0.48f), slatMat);
+                MeshPart("Glow", meshes["BevelBox_Flat"], slatGo.transform, new Vector3(0f, 0.008f, 0f), Vector3.zero, new Vector3(0.022f, 0.008f, 0.32f), slatAccentMat);
+                intakeSlats[i] = slatGo.transform;
+            }
 
-            // İç mekan aydınlatması (5x iç mekan hacmini tam aydınlatacak menzil)
-            AddPointLight(interiorRoot.transform, "SiloCyanInteriorLight", new Vector3(-0.3f, 1.8f, 0.7f), new Color(0.25f, 0.92f, 1.0f), 2.8f, 7.5f * StructureScale);
-            AddPointLight(interiorRoot.transform, "ConsoleHoloLight", new Vector3(1.8f, 1.3f, -1.1f), new Color(0.30f, 0.90f, 1.0f), 1.8f, 5.0f * StructureScale);
+            // Dış mekan konveyör rayı üstünde kesintisiz kayan 12 adet taşıma çıtası
+            var outSlatsRoot = new GameObject("ExteriorRailSlats");
+            outSlatsRoot.transform.SetParent(modelInstance.transform, false);
+            var outputSlats = new Transform[12];
+            for (int i = 0; i < outputSlats.Length; i++)
+            {
+                var slatGo = new GameObject($"ExtRailSlat_{i}");
+                slatGo.transform.SetParent(outSlatsRoot.transform, false);
+                slatGo.transform.localPosition = new Vector3(4.15f, 0.856f, Mathf.Lerp(-1.68f, 1.38f, i / (float)outputSlats.Length));
+                MeshPart("Bar", meshes["BevelBox_Flat"], slatGo.transform, Vector3.zero, Vector3.zero, new Vector3(0.64f, 0.018f, 0.065f), slatMat);
+                MeshPart("Glow", meshes["BevelBox_Flat"], slatGo.transform, new Vector3(0f, 0.009f, 0f), Vector3.zero, new Vector3(0.42f, 0.008f, 0.024f), slatAccentMat);
+                outputSlats[i] = slatGo.transform;
+            }
 
-            // İç mekan ön giriş holü doğma noktası ve ışıklı Çıkış Paspası (1x karakter ayak hizasıyla sıfır gömülme)
-            var insideFoyerSpot = new GameObject("DoorwayInsideSpawn");
-            insideFoyerSpot.transform.SetParent(interiorRoot.transform, false);
-            insideFoyerSpot.transform.localPosition = new Vector3(-0.15f, 0.18f, -1.25f);
+            var beltRenderersList = new List<Renderer>(2);
+            if (intConvBeltTf != null && intConvBeltTf.TryGetComponent<Renderer>(out Renderer inBeltR)) beltRenderersList.Add(inBeltR);
+            if (extConvBeltTf != null && extConvBeltTf.TryGetComponent<Renderer>(out Renderer outBeltR)) beltRenderersList.Add(outBeltR);
 
-            var exitPadGo = new GameObject("InteriorExitPadTrigger");
-            exitPadGo.transform.SetParent(interiorRoot.transform, false);
-            exitPadGo.transform.localPosition = new Vector3(-0.20f, 0.181f, -2.05f);
-            MeshPart("ExitPadPlate", meshes["BevelBox_Flat"], exitPadGo.transform, Vector3.zero, Vector3.zero, new Vector3(2.10f, 0.008f, 0.56f), m["SlateNavy"]);
-            MeshPart("ExitPadGlow", meshes["BevelBox_Flat"], exitPadGo.transform, new Vector3(0f, 0.004f, 0f), Vector3.zero, new Vector3(1.86f, 0.006f, 0.14f), m["GlowOrange"]);
-            EnsureBoxCollider(exitPadGo, Vector3.zero, new Vector3(2.2f, 0.4f, 0.8f));
+            // 3. ÖN GARAJ ENERJİ-ZIRH KAYAR KAPILARI (İç & Dış Görünür, Yaklaşınca veya [E] ile İki Yana Akıcı Açılır!)
+            Material hullWhite = bMats.TryGetValue("Mat_WhiteHull", out Material wh) ? wh : m["CeramicWhite"];
+            Material hullSlate = bMats.TryGetValue("Mat_DarkSlate", out Material ds) ? ds : m["SlateTrim"];
+            Material energyMat = bMats.TryGetValue("Mat_EnergyShield", out Material es) ? es : m["ForcefieldGate"];
+            Material cyanNeon  = bMats.TryGetValue("Mat_CyanGlow", out Material cg) ? cg : m["GlowCyan"];
 
-            // Dış kapı önü parlak Camgöbeği Giriş Platformu (Her zaman görünür, tıklanabilir!)
+            var portalGo = new GameObject("FrontEnergyAirlockPortal");
+            portalGo.transform.SetParent(baseGo.transform, false);
+            portalGo.transform.localPosition = new Vector3(0f, 0f, -3.06f);
+            EnsureBoxCollider(portalGo, new Vector3(0f, 1.00f, 0f), new Vector3(2.20f, 1.65f, 0.90f));
+
+            Transform frontSlideL = BuildBlenderGarageDoorLeaf(portalGo.transform, "FrontSlidingDoor_L", isLeft: true, meshes, hullWhite, hullSlate, energyMat, cyanNeon);
+            Transform frontSlideR = BuildBlenderGarageDoorLeaf(portalGo.transform, "FrontSlidingDoor_R", isLeft: false, meshes, hullWhite, hullSlate, energyMat, cyanNeon);
+
+            // 4. ETKİLEŞİM COLLIDER'LARI VE GİRİŞ / ÇIKIŞ / SİLO / KONSOL ÇAPALARI
+            // 4a. Dış Garaj Giriş Platformu Tetikleyicisi (Garage_FloorPad üzerinde)
             var outsidePadGo = new GameObject("DoorEntryPadTrigger");
             outsidePadGo.transform.SetParent(baseGo.transform, false);
-            outsidePadGo.transform.localPosition = new Vector3(-0.20f, 0.025f, -3.28f);
-            MeshPart("EntryPadBase", meshes["BevelBox_Flat"], outsidePadGo.transform, Vector3.zero, Vector3.zero, new Vector3(2.65f, 0.06f, 1.05f), m["SlateTrim"]);
-            MeshPart("EntryPadNeonRim", meshes["BevelBox_Flat"], outsidePadGo.transform, new Vector3(0f, 0.035f, 0f), Vector3.zero, new Vector3(2.38f, 0.03f, 0.78f), m["GlowCyan"]);
-            MeshPart("EntryPadCore", meshes["BevelBox_Flat"], outsidePadGo.transform, new Vector3(0f, 0.042f, 0f), Vector3.zero, new Vector3(2.14f, 0.03f, 0.56f), m["SlateNavy"]);
-            EnsureBoxCollider(outsidePadGo, new Vector3(0f, 0.25f, 0f), new Vector3(2.75f, 0.6f, 1.2f));
+            outsidePadGo.transform.localPosition = new Vector3(0f, 0.34f, -3.82f);
+            EnsureBoxCollider(outsidePadGo, new Vector3(0f, 0.20f, 0f), new Vector3(2.30f, 0.55f, 1.25f));
 
-            // =========================================================================
-            // B. DIŞ KABUK: KUBBELİ SOL KANAT + SAĞ KARGO KANADI + ÇATI DRONE PİSTİ + ÖN X-ŞİMŞEK KAPISI (RESİM 1 & 2!)
-            // =========================================================================
-            var exteriorShell = new GameObject("ExteriorCutawayShell");
-            exteriorShell.transform.SetParent(baseGo.transform, false);
+            // 4b. İç Mekan Ön Giriş Doğma Noktası & Çıkış Paspası (Garaj girişinin hemen içi, 4 Cam Silo + Hareketli Ray engelsiz tam karşında!)
+            var insideFoyerSpot = new GameObject("DoorwayInsideSpawn");
+            insideFoyerSpot.transform.SetParent(baseGo.transform, false);
+            insideFoyerSpot.transform.localPosition = new Vector3(-0.48f, 0.34f, -1.55f);
 
-            BuildExteriorDomedHabitatAndHelipad(exteriorShell.transform, meshes, m);
+            var exitPadGo = new GameObject("InteriorExitPadTrigger");
+            exitPadGo.transform.SetParent(baseGo.transform, false);
+            exitPadGo.transform.localPosition = new Vector3(0f, 0.36f, -2.38f);
+            EnsureBoxCollider(exitPadGo, new Vector3(0f, 0.25f, 0f), new Vector3(1.85f, 0.60f, 0.80f));
 
-            BuildFrontAirlockPortal(
-                exteriorShell.transform,
-                new Vector3(-0.20f, 0f, -2.62f),
-                meshes,
-                m,
-                out Transform doorLeftWing,
-                out Transform doorRightWing,
-                out _);
+            // 4c. 4 Cam Silo Kümesi Etkileşim Çapası ve Crosshair Collider'ı (Int_SiloPad üzerinde!)
+            var siloClusterRoot = new GameObject("CentralGlassSilos");
+            siloClusterRoot.transform.SetParent(baseGo.transform, false);
+            siloClusterRoot.transform.localPosition = new Vector3(-1.04f, 0.37f, 0.72f);
+            EnsureBoxCollider(siloClusterRoot, new Vector3(0f, 0.90f, 0f), new Vector3(2.35f, 1.90f, 2.35f));
 
-            // Çatı Drone İniş Noktası (ExteriorCutawayShell dışında tutulur ki oyuncu içerideyken de dronelar çatıya inmeye devam etsin!)
+            // 4d. Kavisli Hologram Konsolu Durma Noktası (Int_HoloDesk_0..4 önü)
+            var consoleStandSpot = new GameObject("ConsoleStandAnchor");
+            consoleStandSpot.transform.SetParent(baseGo.transform, false);
+            consoleStandSpot.transform.localPosition = new Vector3(0.88f, 0.35f, 0.36f);
+
+            // 4e. Çatı Drone İniş Noktası
             var helipadDropAnchor = new GameObject("RooftopHelipadDropPoint");
             helipadDropAnchor.transform.SetParent(baseGo.transform, false);
-            helipadDropAnchor.transform.localPosition = new Vector3(1.92f, 3.28f, 0.55f);
+            helipadDropAnchor.transform.localPosition = new Vector3(-0.45f, 3.55f, 0.40f);
 
-            // Dış tıklama için temiz BoxCollider
-            var clickCol = baseGo.AddComponent<BoxCollider>();
-            clickCol.center = new Vector3(0f, 1.45f, 0.55f);
-            clickCol.size = new Vector3(7.8f, 2.9f, 6.4f);
+            // 4f. İç Mekan Aydınlatması (Kubbe içi + 4 Cam Silo + Hareketli Maden Rayı + Hologram Konsollar)
+            AddPointLight(baseGo.transform, "SiloCyanInteriorLight", new Vector3(-1.00f, 2.25f, 0.70f), new Color(0.32f, 0.92f, 1.00f), 3.4f, 9.5f * StructureScale);
+            AddPointLight(baseGo.transform, "ConveyorWorkLight",     new Vector3(-2.30f, 1.65f, 0.10f), new Color(0.98f, 0.84f, 0.56f), 2.4f, 6.5f * StructureScale);
+            AddPointLight(baseGo.transform, "ConsoleHoloLight",      new Vector3( 1.05f, 1.75f, 0.35f), new Color(0.30f, 0.90f, 1.00f), 2.2f, 6.5f * StructureScale);
+            AddPointLight(baseGo.transform, "GarageEntryGlowLight",  new Vector3( 0.00f, 1.60f, -2.95f), new Color(0.40f, 0.94f, 1.00f), 2.0f, 5.5f * StructureScale);
 
             // DroneHub ve RefineryStation'ı bu Ana Üsse bağla!
             if (refinery != null)
@@ -592,21 +619,19 @@ namespace AstroCore.EditorTools
 
             if (hub != null)
             {
-                // ColonyHeroSpawnPoint hub altında olabilir; onu koru veya sahne köküne taşı
                 Transform heroSpawn = hub.transform.Find("ColonyHeroSpawnPoint");
                 if (heroSpawn != null) heroSpawn.SetParent(colonyRoot.transform, true);
 
                 ClearChildren(hub.transform);
-                // HubHoverPosition = hub.position + up*12.5 -> tam 5x çatı pistinin üstü!
-                hub.transform.position = BaseWorldOrigin + new Vector3(1.92f, 0.95f, 0.55f) * StructureScale;
+                hub.transform.position = BaseWorldOrigin + new Vector3(-0.45f, 1.05f, 0.40f) * StructureScale;
                 hub.transform.localScale = Vector3.one * StructureScale;
                 EnsureTriggerlessBounds(hub.gameObject);
                 EditorUtility.SetDirty(hub);
             }
 
             baseCtrl.WireReferences(
-                exteriorShell,
-                cutawayWallsOnly,
+                exteriorDomeGroup != null ? exteriorDomeGroup.gameObject : null,
+                null,
                 doorLeftWing,
                 doorRightWing,
                 outsidePadGo.transform,
@@ -617,9 +642,266 @@ namespace AstroCore.EditorTools
                 orePiles,
                 convIn,
                 convOut,
-                refinery);
+                refinery,
+                frontSlideL,
+                frontSlideR,
+                sideDoorLeftWing,
+                sideDoorRightWing,
+                intakeSlats,
+                outputSlats,
+                beltRenderersList.ToArray(),
+                cartInnerRoot,
+                laserBotPivot,
+                inBakedCenters,
+                outBakedCenters,
+                blenderLayout: true);
 
             EditorUtility.SetDirty(baseGo);
+        }
+
+        private static Transform BuildBlenderGarageDoorLeaf(
+            Transform portalParent,
+            string name,
+            bool isLeft,
+            Dictionary<string, Mesh> meshes,
+            Material hullWhite,
+            Material hullSlate,
+            Material energyMat,
+            Material cyanNeon)
+        {
+            var leaf = new GameObject(name);
+            leaf.transform.SetParent(portalParent, false);
+            float sign = isLeft ? -1f : 1f;
+            // Garaj açıklığı (ColonyHabitatBase yerel): genişlik ~1.67 (-0.835 .. +0.835), taban Y = 0.39, tavan Y = 1.60
+            leaf.transform.localPosition = new Vector3(sign * 0.42f, 0.99f, 0f);
+
+            // Ana şeffaf mavi enerji-kalkan camı
+            Prim("EnergyGlassPane", PrimitiveType.Cube, leaf.transform, Vector3.zero, Vector3.zero, new Vector3(0.82f, 1.18f, 0.045f), energyMat);
+            // Üst / Alt / Dış kenar beyaz-arduvaz zırh çerçevesi
+            MeshPart("TopFrame",   meshes["BevelBox_Flat"], leaf.transform, new Vector3(0f,  0.57f, 0f), Vector3.zero, new Vector3(0.84f, 0.11f, 0.10f), hullWhite);
+            MeshPart("BotFrame",   meshes["BevelBox_Flat"], leaf.transform, new Vector3(0f, -0.57f, 0f), Vector3.zero, new Vector3(0.84f, 0.11f, 0.10f), hullSlate);
+            MeshPart("OuterFrame", meshes["BevelBox_Flat"], leaf.transform, new Vector3(sign * 0.38f, 0f, 0f), Vector3.zero, new Vector3(0.11f, 1.22f, 0.10f), hullWhite);
+            // Orta dikey parlayan camgöbeği kilit şeridi & çapraz destek kirişi
+            MeshPart("SeamNeon",   meshes["BevelBox_Flat"], leaf.transform, new Vector3(-sign * 0.39f, 0f, 0f), Vector3.zero, new Vector3(0.045f, 1.08f, 0.08f), cyanNeon);
+            MeshPart("DiagBrace",  meshes["BevelBox_Flat"], leaf.transform, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, sign * 32f), new Vector3(0.74f, 0.055f, 0.065f), hullSlate);
+            return leaf.transform;
+        }
+
+        private static Dictionary<string, Material> EnsureBlenderBaseMaterials()
+        {
+            EnsureFolder("Assets/_Game/Art/Materials");
+            EnsureFolder(MatDir);
+            EnsureFolder(BlenderMatDir);
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Texture2D beltTreadTex = EnsureConveyorBeltTreadTexture($"{TexDir}/Tex_ConveyorBeltTread.asset");
+
+            var specs = new (string name, Color baseCol, float metallic, float roughness, float alpha, Color emission, float emissionStrength, bool transparent)[]
+            {
+                ("Mat_WhiteHull",    new Color(0.80f, 0.84f, 0.90f, 1f), 0.15f, 0.38f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_LightGrey",    new Color(0.56f, 0.61f, 0.69f, 1f), 0.25f, 0.42f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_DarkSlate",    new Color(0.18f, 0.23f, 0.31f, 1f), 0.35f, 0.45f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_DarkerMetal",  new Color(0.11f, 0.14f, 0.20f, 1f), 0.45f, 0.40f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_RibBlue",      new Color(0.18f, 0.38f, 0.72f, 1f), 0.25f, 0.35f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_AstroBlue",    new Color(0.14f, 0.40f, 0.86f, 1f), 0.20f, 0.35f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_OrangeAccent", new Color(0.86f, 0.45f, 0.18f, 1f), 0.12f, 0.40f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_HazardYellow", new Color(0.94f, 0.74f, 0.12f, 1f), 0.10f, 0.38f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_BeltRubber",   new Color(0.24f, 0.28f, 0.34f, 1f), 0.12f, 0.62f, 1.00f, Color.black, 0.0f, false),
+                ("Mat_ScreenBG",     new Color(0.06f, 0.16f, 0.26f, 1f), 0.10f, 0.15f, 1.00f, new Color(0.06f, 0.24f, 0.38f), 1.3f, false),
+                ("Mat_CyanGlow",     new Color(0.12f, 0.88f, 0.98f, 1f), 0.10f, 0.20f, 1.00f, new Color(0.15f, 0.92f, 1.00f), 2.8f, false),
+                ("Mat_CyanSoft",     new Color(0.16f, 0.78f, 0.92f, 1f), 0.10f, 0.25f, 1.00f, new Color(0.16f, 0.86f, 0.96f), 1.8f, false),
+                ("Mat_MagentaGlow",  new Color(0.88f, 0.22f, 0.78f, 1f), 0.10f, 0.25f, 1.00f, new Color(0.95f, 0.26f, 0.86f), 2.4f, false),
+                ("Mat_LaserBeam",    new Color(0.28f, 0.96f, 1.00f, 1f), 0.10f, 0.10f, 1.00f, new Color(0.30f, 0.96f, 1.00f), 4.2f, false),
+                ("Mat_OreCyan",      new Color(0.16f, 0.84f, 0.96f, 1f), 0.20f, 0.20f, 1.00f, new Color(0.20f, 0.88f, 1.00f), 2.1f, false),
+                ("Mat_OreOrange",    new Color(0.90f, 0.42f, 0.16f, 1f), 0.25f, 0.30f, 1.00f, new Color(0.85f, 0.36f, 0.12f), 0.8f, false),
+                ("Mat_OrePurple",    new Color(0.66f, 0.20f, 0.94f, 1f), 0.15f, 0.20f, 1.00f, new Color(0.70f, 0.24f, 1.00f), 2.0f, false),
+                ("Mat_OreYellow",    new Color(0.96f, 0.76f, 0.16f, 1f), 0.30f, 0.25f, 1.00f, new Color(0.96f, 0.72f, 0.16f), 1.2f, false),
+                ("Mat_GlassSilo",    new Color(0.62f, 0.92f, 1.00f, 0.26f), 0.05f, 0.08f, 0.26f, new Color(0.08f, 0.36f, 0.48f), 0.35f, true),
+                ("Mat_EnergyShield", new Color(0.22f, 0.88f, 1.00f, 0.42f), 0.10f, 0.15f, 0.42f, new Color(0.20f, 0.88f, 1.00f), 1.6f, true),
+                ("Mat_HoloScreen",   new Color(0.18f, 0.88f, 1.00f, 0.44f), 0.10f, 0.10f, 0.44f, new Color(0.18f, 0.90f, 1.00f), 2.0f, true),
+            };
+
+            var dict = new Dictionary<string, Material>(specs.Length);
+            foreach (var s in specs)
+            {
+                string path = $"{BlenderMatDir}/{s.name}.mat";
+                Material mat = LoadOrCreateMat(path, lit);
+                float smoothness = Mathf.Clamp01(1f - s.roughness);
+
+                if (s.transparent)
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                    if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+                    if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                    if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+                    if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 0);
+                    mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.renderQueue = (int)RenderQueue.Transparent;
+                }
+                else
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+                    if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+                    mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.renderQueue = (int)RenderQueue.Geometry;
+                }
+
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", s.baseCol);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", s.baseCol);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", s.metallic);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+
+                if (s.name == "Mat_BeltRubber" && beltTreadTex != null)
+                {
+                    if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", beltTreadTex);
+                    if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", beltTreadTex);
+                }
+
+                if (s.emissionStrength > 0.01f)
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", s.emission * s.emissionStrength);
+                }
+                else
+                {
+                    mat.DisableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.black);
+                }
+
+                EditorUtility.SetDirty(mat);
+                dict[s.name] = mat;
+            }
+            return dict;
+        }
+
+        private static Texture2D EnsureConveyorBeltTreadTexture(string assetPath)
+        {
+            EnsureFolder("Assets/_Game/Art/Textures");
+            EnsureFolder(TexDir);
+
+            Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+            if (existing != null) return existing;
+
+            const int w = 128;
+            const int h = 128;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                name = "Tex_ConveyorBeltTread",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    bool stripeX = (x % 32) < 6;
+                    bool stripeY = (y % 32) < 6;
+                    bool edge = x < 8 || x >= w - 8 || y < 8 || y >= h - 8;
+                    if (edge)
+                    {
+                        pixels[y * w + x] = new Color32(45, 195, 225, 255);
+                    }
+                    else if (stripeX || stripeY)
+                    {
+                        pixels[y * w + x] = new Color32(150, 170, 195, 255);
+                    }
+                    else
+                    {
+                        pixels[y * w + x] = new Color32(42, 48, 58, 255);
+                    }
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(updateMipmaps: false, makeNoLongerReadable: false);
+            AssetDatabase.CreateAsset(tex, assetPath);
+            EditorUtility.SetDirty(tex);
+            return tex;
+        }
+
+        private static void ApplyBlenderMaterialsRecursively(Transform root, Dictionary<string, Material> bMats)
+        {
+            Material fallback = bMats["Mat_WhiteHull"];
+            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] src = r.sharedMaterials;
+                if (src == null || src.Length == 0)
+                {
+                    r.sharedMaterial = fallback;
+                    continue;
+                }
+                var dst = new Material[src.Length];
+                for (int i = 0; i < src.Length; i++)
+                {
+                    string key = src[i] != null ? src[i].name.Replace(" (Instance)", "").Trim() : "";
+                    int dot = key.IndexOf('.');
+                    if (dot > 0 && !bMats.ContainsKey(key)) key = key.Substring(0, dot);
+                    dst[i] = bMats.TryGetValue(key, out Material mapped) ? mapped : fallback;
+                }
+                r.sharedMaterials = dst;
+            }
+        }
+
+        private static Transform FindDeepChild(Transform parent, string name)
+        {
+            if (parent == null) return null;
+            foreach (Transform t in parent.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == name) return t;
+            }
+            return null;
+        }
+
+        private static Transform WrapWithBottomPivot(Transform target, string pivotName, float baseFloorLocalY)
+        {
+            Transform parent = target.parent;
+            Renderer[] rends = target.GetComponentsInChildren<Renderer>(true);
+            Vector3 pivotLocal = new Vector3(0f, baseFloorLocalY, 0f);
+            if (rends.Length > 0 && parent != null)
+            {
+                Bounds b = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+                Vector3 localCenter = parent.InverseTransformPoint(b.center);
+                pivotLocal = new Vector3(localCenter.x, baseFloorLocalY, localCenter.z);
+            }
+            return WrapWithCustomPivot(target, pivotName, pivotLocal);
+        }
+
+        private static Transform WrapWithCustomPivot(Transform target, string pivotName, Vector3 pivotLocalPos)
+        {
+            Transform parent = target.parent;
+            var pivot = new GameObject(pivotName);
+            pivot.transform.SetParent(parent, false);
+            pivot.transform.localPosition = pivotLocalPos;
+            pivot.transform.localRotation = Quaternion.identity;
+            pivot.transform.localScale = Vector3.one;
+            target.SetParent(pivot.transform, true);
+            return pivot.transform;
+        }
+
+        private static Transform[] CollectSortedChildren(Transform group, out Vector3[] bakedLocalCenters)
+        {
+            if (group == null || group.childCount == 0)
+            {
+                bakedLocalCenters = System.Array.Empty<Vector3>();
+                return System.Array.Empty<Transform>();
+            }
+            var list = new List<Transform>(group.childCount);
+            for (int i = 0; i < group.childCount; i++) list.Add(group.GetChild(i));
+            list.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+
+            bakedLocalCenters = new Vector3[list.Count];
+            for (int i = 0; i < list.Count; i++)
+            {
+                Renderer r = list[i].GetComponentInChildren<Renderer>(true);
+                if (r != null)
+                {
+                    bakedLocalCenters[i] = group.InverseTransformPoint(r.bounds.center);
+                }
+            }
+            return list.ToArray();
         }
 
         private static void BuildExteriorDomedHabitatAndHelipad(Transform parent, Dictionary<string, Mesh> meshes, Dictionary<string, Material> m)

@@ -140,8 +140,22 @@ namespace AstroCore.UI
             ResetPointerState();
         }
 
+        private bool lastHiddenState;
+
         private void Update()
         {
+            // 1. Şahıs (FPS) modunda imleç kilitli ve gizliyken ekrandaki dokunmatik joystick halkasını ve "HAREKET" yazısını tamamen gizle
+            bool hideTouchWheel = Cursor.lockState == CursorLockMode.Locked;
+            if (hideTouchWheel != lastHiddenState)
+            {
+                lastHiddenState = hideTouchWheel;
+                UnityEngine.UI.Graphic[] graphics = GetComponentsInChildren<UnityEngine.UI.Graphic>(true);
+                for (int i = 0; i < graphics.Length; i++)
+                {
+                    if (graphics[i] != null) graphics[i].enabled = !hideTouchWheel;
+                }
+            }
+
             Vector2 kbInput = ReadKeyboardInput(out bool shiftHeld);
 
             Vector2 combined = pointerInput;

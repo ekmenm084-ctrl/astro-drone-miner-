@@ -1,5 +1,6 @@
 using System;
 using AstroCore.Planets;
+using AstroCore.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -54,10 +55,12 @@ namespace AstroCore.CameraInput
         private float fpBobBlend;
         private bool isFreeLookDragging;
         private Vector2 lastFreeLookPos;
+        private bool cursorTempUnlocked;
 
         public Camera TargetCamera => targetCamera;
         public float CurrentOrthoSize => targetCamera != null ? targetCamera.orthographicSize : defaultOrthoSize;
         public bool IsFirstPerson => isFirstPerson;
+        public bool IsFirstPersonCursorLocked => Application.isPlaying && isFirstPerson && Cursor.lockState == CursorLockMode.Locked;
         public float FirstPersonYaw => fpYaw;
         public Vector3 PivotUp => pivotUp;
         public Quaternion TangentFrameRotation => tangentFrameRotation;
@@ -99,9 +102,14 @@ namespace AstroCore.CameraInput
 
         private void OnDisable()
         {
-            if (Application.isPlaying && isFirstPerson)
+            if (Application.isPlaying)
             {
-                ApplyHeroShadowOnlyMode(false);
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                if (isFirstPerson)
+                {
+                    ApplyHeroShadowOnlyMode(false);
+                }
             }
         }
 
@@ -116,14 +124,22 @@ namespace AstroCore.CameraInput
             }
 
             EnsureSunLightReference();
+            HandleViewModeShortcutKeys();
 
             if (isFirstPerson)
             {
                 EnsureFirstPersonHeroRoot();
                 ApplyHeroShadowOnlyMode(true);
+                UpdateFirstPersonCursorState();
                 HandleFirstPersonFreeLook();
                 PositionFirstPersonCamera();
                 return;
+            }
+
+            if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
             }
 
             HandleIsometricScrollZoom();
@@ -166,6 +182,7 @@ namespace AstroCore.CameraInput
 
             isFirstPerson = enable;
             isFreeLookDragging = false;
+            cursorTempUnlocked = false;
 
             if (isFirstPerson)
             {
@@ -200,10 +217,13 @@ namespace AstroCore.CameraInput
                 targetCamera.farClipPlane = 2200f;
 
                 ApplyHeroShadowOnlyMode(true);
+                UpdateFirstPersonCursorState();
                 PositionFirstPersonCamera();
             }
             else
             {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
                 ApplyHeroShadowOnlyMode(false);
 
                 pivotUp = fpsUp;
@@ -412,6 +432,54 @@ namespace AstroCore.CameraInput
             }
         }
 
+        private void HandleViewModeShortcutKeys()
+        {
+            if (Time.timeScale <= 0f) return;
+            if (UIManager.Instance != null && UIManager.Instance.CurrentScreen != UIScreenType.GameplayHUD) return;
+
+            Keyboard kb = Keyboard.current;
+            if (kb == null) return;
+
+            // V tuşu ile tek dokunuşta 1. Şahıs <-> İzometrik geçişi
+            if (kb.vKey.wasPressedThisFrame)
+            {
+                ToggleViewMode();
+                return;
+            }
+
+            // Tab tuşu ile 1. Şahıs modunda imleci geçici olarak aç/kapat
+            if (isFirstPerson && kb.tabKey.wasPressedThisFrame)
+            {
+                cursorTempUnlocked = !cursorTempUnlocked;
+                UpdateFirstPersonCursorState();
+            }
+        }
+
+        private bool ShouldLockFirstPersonCursor()
+        {
+            if (!Application.isPlaying || !isFirstPerson || Time.timeScale <= 0f) return false;
+            if (cursorTempUnlocked) return false;
+            if (UIManager.Instance != null && UIManager.Instance.CurrentScreen != UIScreenType.GameplayHUD) return false;
+            if (BackpackInventoryModalUI.Instance != null && BackpackInventoryModalUI.Instance.IsOpen) return false;
+            if (BuildingInteractionSheetView.Instance != null && BuildingInteractionSheetView.Instance.IsCardVisible) return false;
+            return true;
+        }
+
+        private void UpdateFirstPersonCursorState()
+        {
+            bool shouldLock = ShouldLockFirstPersonCursor();
+            if (shouldLock)
+            {
+                if (Cursor.lockState != CursorLockMode.Locked) Cursor.lockState = CursorLockMode.Locked;
+                if (Cursor.visible) Cursor.visible = false;
+            }
+            else
+            {
+                if (Cursor.lockState != CursorLockMode.None) Cursor.lockState = CursorLockMode.None;
+                if (!Cursor.visible) Cursor.visible = true;
+            }
+        }
+
         private void HandleFirstPersonFreeLook()
         {
             if (Time.timeScale <= 0f)
@@ -419,6 +487,35 @@ namespace AstroCore.CameraInput
                 isFreeLookDragging = false;
                 return;
             }
+
+            // 1. Şahıs modunda imleç gizli ve kilitliyken doğrudan fare hareketiyle (crosshair ile) yönlendirme!
+            Mouse mouse = Mouse.current;
+            if (Cursor.lockState == CursorLockMode.Locked && mouse != null)
+            {
+                isFreeLookDragging = false;
+                Vector2 delta = mouse.delta.ReadValue();
+                if (delta.sqrMagnitude > 0.0001f)
+                {
+                    AddFirstPersonYaw(delta.x * freeLookSensitivity);
+                    fpPitch = Mathf.Clamp(fpPitch - delta.y * freeLookSensitivity, -58f, 58f);
+                }
+                return;
+            }
+
+            // Eğer kullanıcı Tab ile geçici serbest bıraktıysa, oyun dünyasına tıkladığında tekrar crosshair moduna kilitle
+            if (cursorTempUnlocked && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+                if (!overUi)
+                {
+                    cursorTempUnlocked = false;
+                    UpdateFirstPersonCursorState();
+                    return;
+                }
+            }
+
+            // Dokunmatik veya serbest imleç fallback sürükleme
+            if (ShouldLockFirstPersonCursor()) return;
 
             Pointer ptr = Pointer.current;
             if (ptr == null) return;
@@ -439,7 +536,7 @@ namespace AstroCore.CameraInput
                 lastFreeLookPos = cur;
 
                 AddFirstPersonYaw(delta.x * freeLookSensitivity);
-                fpPitch = Mathf.Clamp(fpPitch - delta.y * freeLookSensitivity, -35f, 40f);
+                fpPitch = Mathf.Clamp(fpPitch - delta.y * freeLookSensitivity, -58f, 58f);
             }
             else if (!ptr.press.isPressed)
             {

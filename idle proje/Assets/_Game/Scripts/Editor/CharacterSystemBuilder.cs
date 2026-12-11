@@ -121,9 +121,10 @@ namespace AstroCore.EditorTools
 
             var spawnGo = new GameObject("ColonyHeroSpawnPoint");
             spawnGo.transform.SetParent(spawnParent, false);
-            spawnGo.transform.position = new Vector3(0.0f, 0.02f, -15.5f);
+            // Yeni Blender ana üssünün ön garaj platformunun hemen dışındaki avluda doğar (Z = -25.5m)
+            spawnGo.transform.position = new Vector3(0.0f, 0.02f, -25.5f);
             // Oyuna 1. Şahıs başlandığında (-Z yönü ön) doğrudan avludaki ham Bakır/Demir damarlarına baksın
-            spawnGo.transform.rotation = Quaternion.Euler(0f, 32f, 0f);
+            spawnGo.transform.rotation = Quaternion.Euler(0f, 28f, 0f);
 
             var locomotion = spawnGo.AddComponent<ColonyHeroLocomotion>();
             locomotion.Configure(Object.FindAnyObjectByType<IsometricCameraRig>());

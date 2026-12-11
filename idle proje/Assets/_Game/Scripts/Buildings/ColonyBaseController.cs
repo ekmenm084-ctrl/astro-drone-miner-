@@ -24,6 +24,10 @@ namespace AstroCore.Buildings
         [SerializeField] private GameObject interiorCutawayWallsGroup;
         [SerializeField] private Transform doorLeftWing;
         [SerializeField] private Transform doorRightWing;
+        [SerializeField] private Transform frontSlideDoorLeft;
+        [SerializeField] private Transform frontSlideDoorRight;
+        [SerializeField] private Transform sideDoorLeftWing;
+        [SerializeField] private Transform sideDoorRightWing;
         [SerializeField] private Transform doorwayOutsidePad;
         [SerializeField] private Transform doorwayInsideSpawn;
         [SerializeField] private Transform interiorConsoleAnchor;
@@ -33,15 +37,23 @@ namespace AstroCore.Buildings
         [Header("4 Cam Silo İçindeki Dinamik Cevher Yığınları")]
         [SerializeField] private Transform[] siloOrePiles = Array.Empty<Transform>();
 
-        [Header("Hareketli Konveyör Cevher Parçaları")]
+        [Header("Hareketli Konveyör Cevher Parçaları ve Ray Şeritleri")]
         [SerializeField] private Transform[] intakeConveyorItems = Array.Empty<Transform>();
         [SerializeField] private Transform[] outputConveyorItems = Array.Empty<Transform>();
+        [SerializeField] private Transform[] intakeRailSlats = Array.Empty<Transform>();
+        [SerializeField] private Transform[] outputRailSlats = Array.Empty<Transform>();
+        [SerializeField] private Renderer[] scrollingBeltRenderers = Array.Empty<Renderer>();
+        [SerializeField] private Transform animatedCartInner;
+        [SerializeField] private Transform animatedLaserBotPivot;
+        [SerializeField] private Vector3[] intakeBakedCenters = Array.Empty<Vector3>();
+        [SerializeField] private Vector3[] outputBakedCenters = Array.Empty<Vector3>();
+        [SerializeField] private bool useBlenderBaseLayout = true;
 
         private const float StructureScale = 5f;
 
         [Header("İç Mekan Sınırları (Üs Yerel Koordinatı)")]
-        [SerializeField] private Vector2 interiorMinXZ = new Vector2(-3.72f, -2.30f);
-        [SerializeField] private Vector2 interiorMaxXZ = new Vector2( 3.72f,  3.55f);
+        [SerializeField] private Vector2 interiorMinXZ = new Vector2(-3.35f, -2.25f);
+        [SerializeField] private Vector2 interiorMaxXZ = new Vector2( 2.55f,  3.35f);
         [SerializeField] private float exteriorCameraOrthoSize = 48f;
         [SerializeField] private float interiorCameraOrthoSize = 32f;
 
@@ -51,10 +63,20 @@ namespace AstroCore.Buildings
         private MiningStation[] sceneMines;
 
         private float doorOpenRatio;
+        private float sideDoorOpenRatio;
         private float forcedDoorHoldTimer;
         private Vector3 doorLeftClosedPos;
         private Vector3 doorRightClosedPos;
+        private Vector3 frontSlideLeftClosedPos;
+        private Vector3 frontSlideRightClosedPos;
+        private Vector3 sideDoorLeftClosedPos;
+        private Vector3 sideDoorRightClosedPos;
+        private Vector3 cartInnerBasePos;
+        private Quaternion laserBotBaseRot = Quaternion.identity;
         private bool doorPositionsInitialized;
+        private MaterialPropertyBlock beltMpb;
+        private static readonly int BaseMapStProp = Shader.PropertyToID("_BaseMap_ST");
+        private static readonly int MainTexStProp = Shader.PropertyToID("_MainTex_ST");
 
         private Vector2 pointerDownPos;
         private bool pointerOutsideUi;
@@ -154,12 +176,28 @@ namespace AstroCore.Buildings
             Transform[] orePiles,
             Transform[] convIn,
             Transform[] convOut,
-            RefineryStation refinery)
+            RefineryStation refinery,
+            Transform frontSlideL = null,
+            Transform frontSlideR = null,
+            Transform sideDoorL = null,
+            Transform sideDoorR = null,
+            Transform[] inSlats = null,
+            Transform[] outSlats = null,
+            Renderer[] beltRenderers = null,
+            Transform cartInner = null,
+            Transform laserBotPivot = null,
+            Vector3[] inBakedCenters = null,
+            Vector3[] outBakedCenters = null,
+            bool blenderLayout = true)
         {
             exteriorCutawayGroup = cutawayRoofAndWalls;
             interiorCutawayWallsGroup = cutawayInteriorWalls;
             doorLeftWing = leftDoor;
             doorRightWing = rightDoor;
+            frontSlideDoorLeft = frontSlideL;
+            frontSlideDoorRight = frontSlideR;
+            sideDoorLeftWing = sideDoorL;
+            sideDoorRightWing = sideDoorR;
             doorwayOutsidePad = outsidePad;
             doorwayInsideSpawn = insideFoyer;
             interiorConsoleAnchor = consoleSpot;
@@ -168,7 +206,14 @@ namespace AstroCore.Buildings
             siloOrePiles = orePiles ?? Array.Empty<Transform>();
             intakeConveyorItems = convIn ?? Array.Empty<Transform>();
             outputConveyorItems = convOut ?? Array.Empty<Transform>();
-            linkedRefinery = refinery;
+            intakeRailSlats = inSlats ?? Array.Empty<Transform>();
+            outputRailSlats = outSlats ?? Array.Empty<Transform>();
+            scrollingBeltRenderers = beltRenderers ?? Array.Empty<Renderer>();
+            animatedCartInner = cartInner;
+            animatedLaserBotPivot = laserBotPivot;
+            intakeBakedCenters = inBakedCenters ?? Array.Empty<Vector3>();
+            outputBakedCenters = outBakedCenters ?? Array.Empty<Vector3>();
+            useBlenderBaseLayout = blenderLayout;
             doorPositionsInitialized = false;
             CacheInitialDoorPositions();
         }
@@ -217,8 +262,11 @@ namespace AstroCore.Buildings
             EnsureReferences();
             if (heroTransform == null) return;
 
-            forcedDoorHoldTimer = 1.1f;
-            Vector3 targetOutside = OutsideDoorWorldPosition + new Vector3(0f, 0f, -3.6f);
+            forcedDoorHoldTimer = 1.25f;
+            doorOpenRatio = 1f;
+            ApplyDoorWingPositions();
+
+            Vector3 targetOutside = OutsideDoorWorldPosition + new Vector3(0f, 0f, -5.2f);
             targetOutside.y = 0.02f;
             heroTransform.position = targetOutside;
             heroTransform.rotation = Quaternion.Euler(0f, 0f, 0f);
@@ -285,10 +333,22 @@ namespace AstroCore.Buildings
             Vector3 localHero = transform.InverseTransformPoint(heroTransform.position);
 
             // Histerezisli 3D iç mekan algılama (Güney Kutbu'nda y = -420 iken tetiklenmez!)
-            float zEnterThreshold = IsHeroInsideBase ? (interiorMinXZ.y - 0.35f) : (interiorMinXZ.y + 0.12f);
-            bool insideNow = localHero.y >= -1.2f && localHero.y <= 3.8f
-                          && localHero.x >= interiorMinXZ.x && localHero.x <= interiorMaxXZ.x
-                          && localHero.z >= zEnterThreshold && localHero.z <= interiorMaxXZ.y;
+            bool insideNow;
+            if (useBlenderBaseLayout)
+            {
+                // Kubbe merkezi üs yerel uzayında (-0.45, +0.405), iç yarıçap ~2.84 (dünya 14.2m)
+                Vector2 domeCenterLocal = new Vector2(-0.45f, 0.405f);
+                float distFromDomeCenter = Vector2.Distance(new Vector2(localHero.x, localHero.z), domeCenterLocal);
+                float domeRadiusThreshold = IsHeroInsideBase ? 2.95f : 2.74f;
+                insideNow = localHero.y >= -0.8f && localHero.y <= 3.6f && distFromDomeCenter <= domeRadiusThreshold;
+            }
+            else
+            {
+                float zEnterThreshold = IsHeroInsideBase ? (interiorMinXZ.y - 0.35f) : (interiorMinXZ.y + 0.12f);
+                insideNow = localHero.y >= -1.2f && localHero.y <= 3.8f
+                         && localHero.x >= interiorMinXZ.x && localHero.x <= interiorMaxXZ.x
+                         && localHero.z >= zEnterThreshold && localHero.z <= interiorMaxXZ.y;
+            }
 
             if (insideNow != IsHeroInsideBase)
             {
@@ -299,7 +359,7 @@ namespace AstroCore.Buildings
             Vector3 padWorld = OutsideDoorWorldPosition;
             float distToOutsidePad = Vector3.Distance(heroTransform.position, padWorld);
 
-            IsHeroNearOutsideDoor = !IsHeroInsideBase && distToOutsidePad <= 3.65f * StructureScale;
+            IsHeroNearOutsideDoor = !IsHeroInsideBase && distToOutsidePad <= 3.85f * StructureScale;
 
             bool showFullExteriorShell = !IsHeroInsideBase || (cameraRig != null && cameraRig.IsFirstPerson);
             if (exteriorCutawayGroup != null && exteriorCutawayGroup.activeSelf != showFullExteriorShell)
@@ -315,8 +375,17 @@ namespace AstroCore.Buildings
                 }
             }
 
-            float targetOpen = (forcedDoorHoldTimer > 0f || distToOutsidePad <= 3.35f * StructureScale || (IsHeroInsideBase && localHero.z <= -1.1f)) ? 1f : 0f;
-            doorOpenRatio = Mathf.MoveTowards(doorOpenRatio, targetOpen, dt * 4.2f);
+            float insideDoorProxZ = useBlenderBaseLayout ? -0.95f : -1.10f;
+            float targetOpen = (forcedDoorHoldTimer > 0f || distToOutsidePad <= 3.55f * StructureScale || (IsHeroInsideBase && localHero.z <= insideDoorProxZ)) ? 1f : 0f;
+            doorOpenRatio = Mathf.MoveTowards(doorOpenRatio, targetOpen, dt * 3.4f);
+
+            // Yan konveyör hava kilidi kapısı: oyuncu yaklaştığında veya maden geçişinde akıcı açılır
+            Vector3 sideDoorWorld = transform.TransformPoint(new Vector3(-3.20f, 0.45f, 0.09f));
+            float distToSideDoor = Vector3.Distance(heroTransform.position, sideDoorWorld);
+            float orePassagePulse = Mathf.Clamp01(Mathf.Sin(conveyorPhase * Mathf.PI * 6f) * 0.5f + 0.5f) * 0.35f;
+            float targetSideOpen = distToSideDoor <= 2.6f * StructureScale ? 1f : orePassagePulse;
+            sideDoorOpenRatio = Mathf.MoveTowards(sideDoorOpenRatio, targetSideOpen, dt * 3.0f);
+
             ApplyDoorWingPositions();
         }
 
@@ -343,13 +412,51 @@ namespace AstroCore.Buildings
         private void ApplyDoorWingPositions()
         {
             CacheInitialDoorPositions();
-            if (doorLeftWing != null)
+            float eased = Mathf.SmoothStep(0f, 1f, doorOpenRatio);
+            float sideEased = Mathf.SmoothStep(0f, 1f, sideDoorOpenRatio);
+
+            if (useBlenderBaseLayout)
             {
-                doorLeftWing.localPosition = doorLeftClosedPos + Vector3.left * (1.12f * doorOpenRatio);
+                // Ana garaj kayar enerji-zırh kapı kanatları (iç & dış görünür, iki yana akıcı açılır!)
+                if (frontSlideDoorLeft != null)
+                {
+                    frontSlideDoorLeft.localPosition = frontSlideLeftClosedPos + Vector3.left * (0.78f * eased);
+                }
+                if (frontSlideDoorRight != null)
+                {
+                    frontSlideDoorRight.localPosition = frontSlideRightClosedPos + Vector3.right * (0.78f * eased);
+                }
+
+                // Blender FBX yan enerji kalkanı kanatları (180° Y döndürülmüş ebeveyn yerel ekseninde dışa açılır!)
+                if (doorLeftWing != null)
+                {
+                    doorLeftWing.localPosition = doorLeftClosedPos + Vector3.right * (0.28f * eased);
+                }
+                if (doorRightWing != null)
+                {
+                    doorRightWing.localPosition = doorRightClosedPos + Vector3.left * (0.28f * eased);
+                }
+
+                // Yan hava kilidi kapı kanatları (Z ekseninde iki yana akıcı kayar!)
+                if (sideDoorLeftWing != null)
+                {
+                    sideDoorLeftWing.localPosition = sideDoorLeftClosedPos + Vector3.forward * (0.34f * sideEased);
+                }
+                if (sideDoorRightWing != null)
+                {
+                    sideDoorRightWing.localPosition = sideDoorRightClosedPos + Vector3.back * (0.34f * sideEased);
+                }
             }
-            if (doorRightWing != null)
+            else
             {
-                doorRightWing.localPosition = doorRightClosedPos + Vector3.right * (1.12f * doorOpenRatio);
+                if (doorLeftWing != null)
+                {
+                    doorLeftWing.localPosition = doorLeftClosedPos + Vector3.left * (1.12f * eased);
+                }
+                if (doorRightWing != null)
+                {
+                    doorRightWing.localPosition = doorRightClosedPos + Vector3.right * (1.12f * eased);
+                }
             }
         }
 
@@ -624,30 +731,118 @@ namespace AstroCore.Buildings
 
         private void AnimateConveyorsAndSiloFill(float dt)
         {
-            conveyorPhase = Mathf.Repeat(conveyorPhase + dt * 0.55f, 1f);
+            conveyorPhase = Mathf.Repeat(conveyorPhase + dt * 0.42f, 1f);
 
-            float baseFill = Mathf.Lerp(0.28f, 1.02f, SiloFillRatio);
+            float baseFill = Mathf.Lerp(0.32f, 1.08f, SiloFillRatio);
             for (int i = 0; i < siloOrePiles.Length; i++)
             {
                 if (siloOrePiles[i] == null) continue;
                 float offset = (i % 2 == 0) ? 0.05f : -0.04f;
-                float targetY = Mathf.Clamp(baseFill + offset, 0.22f, 1.05f);
+                float targetY = Mathf.Clamp(baseFill + offset, 0.28f, 1.12f);
                 Vector3 cur = siloOrePiles[i].localScale;
-                siloOrePiles[i].localScale = new Vector3(1f, Mathf.Lerp(cur.y, targetY, dt * 5f), 1f);
+                siloOrePiles[i].localScale = new Vector3(cur.x, Mathf.Lerp(cur.y, targetY, dt * 5f), cur.z);
             }
 
-            for (int i = 0; i < intakeConveyorItems.Length; i++)
+            if (useBlenderBaseLayout)
             {
-                if (intakeConveyorItems[i] == null) continue;
-                float t = Mathf.Repeat(conveyorPhase + i * (1f / Mathf.Max(1, intakeConveyorItems.Length)), 1f);
-                intakeConveyorItems[i].localPosition = new Vector3(0f, 0.19f, Mathf.Lerp(-0.62f, 0.62f, t));
-            }
+                // 1. İç ve dış konveyör bant lastiği UV kaydırması (MaterialPropertyBlock ile asset kirletmeden!)
+                if (scrollingBeltRenderers != null && scrollingBeltRenderers.Length > 0)
+                {
+                    beltMpb ??= new MaterialPropertyBlock();
+                    for (int r = 0; r < scrollingBeltRenderers.Length; r++)
+                    {
+                        Renderer rend = scrollingBeltRenderers[r];
+                        if (rend == null) continue;
+                        rend.GetPropertyBlock(beltMpb);
+                        // İç bant X yönünde, dış bant Z yönünde akar
+                        Vector4 st = r == 0
+                            ? new Vector4(6f, 2f, conveyorPhase * 6f, 0f)
+                            : new Vector4(2f, 10f, 0f, -conveyorPhase * 10f);
+                        beltMpb.SetVector(BaseMapStProp, st);
+                        beltMpb.SetVector(MainTexStProp, st);
+                        rend.SetPropertyBlock(beltMpb);
+                    }
+                }
 
-            for (int i = 0; i < outputConveyorItems.Length; i++)
+                // 2. İç Mekan Maden Taşıma Rayı: Cevher parçaları yan hava kilidinden 4 Cam Siloya doğru kesintisiz akar!
+                // (FBX 180° Y döndürülmüş ebeveynde: yerel X = +2.88 yan kapı girişi -> +1.58 cam silo haznesi!)
+                const float inStartX = 2.86f;
+                const float inEndX = 1.60f;
+                for (int i = 0; i < intakeConveyorItems.Length; i++)
+                {
+                    if (intakeConveyorItems[i] == null) continue;
+                    float t = Mathf.Repeat(conveyorPhase + i * (1f / Mathf.Max(1, intakeConveyorItems.Length)), 1f);
+                    float bakedX = (intakeBakedCenters != null && i < intakeBakedCenters.Length) ? intakeBakedCenters[i].x : (2.65f - i * 0.40f);
+                    float targetX = Mathf.Lerp(inStartX, inEndX, t);
+                    float dipY = 0f;
+                    if (t < 0.08f) dipY = Mathf.Lerp(-0.10f, 0f, t / 0.08f);
+                    else if (t > 0.90f) dipY = Mathf.Lerp(0f, -0.11f, (t - 0.90f) / 0.10f);
+                    float bobY = Mathf.Sin(t * Mathf.PI * 8f + i) * 0.008f;
+                    intakeConveyorItems[i].localPosition = new Vector3(targetX - bakedX, dipY + bobY, 0f);
+                }
+
+                // İç Mekan Ray Şeritleri (bant üstünde senkron kayan metal taşıma çıtaları)
+                for (int i = 0; i < intakeRailSlats.Length; i++)
+                {
+                    if (intakeRailSlats[i] == null) continue;
+                    float t = Mathf.Repeat(conveyorPhase + i * (1f / Mathf.Max(1, intakeRailSlats.Length)), 1f);
+                    float localX = Mathf.Lerp(2.88f, 1.62f, t);
+                    intakeRailSlats[i].localPosition = new Vector3(localX, 0.676f, -0.10f);
+                }
+
+                // 3. Dış Mekan Maden Taşıma Rayı: Cevherler dış hazneden (Hopper) yan girişe doğru akar!
+                // (FBX yerel Z = -1.62 Hopper -> +1.34 ön/yan giriş)
+                const float outStartZ = -1.58f;
+                const float outEndZ = 1.32f;
+                for (int i = 0; i < outputConveyorItems.Length; i++)
+                {
+                    if (outputConveyorItems[i] == null) continue;
+                    float t = Mathf.Repeat(conveyorPhase * 0.85f + i * (1f / Mathf.Max(1, outputConveyorItems.Length)), 1f);
+                    float bakedZ = (outputBakedCenters != null && i < outputBakedCenters.Length) ? outputBakedCenters[i].z : (-1.22f + i * 0.68f);
+                    float targetZ = Mathf.Lerp(outStartZ, outEndZ, t);
+                    float dipY = 0f;
+                    if (t < 0.08f) dipY = Mathf.Lerp(-0.12f, 0f, t / 0.08f);
+                    else if (t > 0.92f) dipY = Mathf.Lerp(0f, -0.12f, (t - 0.92f) / 0.08f);
+                    outputConveyorItems[i].localPosition = new Vector3(0f, dipY, targetZ - bakedZ);
+                }
+
+                // Dış Mekan Ray Şeritleri
+                for (int i = 0; i < outputRailSlats.Length; i++)
+                {
+                    if (outputRailSlats[i] == null) continue;
+                    float t = Mathf.Repeat(conveyorPhase * 0.85f + i * (1f / Mathf.Max(1, outputRailSlats.Length)), 1f);
+                    float localZ = Mathf.Lerp(-1.68f, 1.38f, t);
+                    outputRailSlats[i].localPosition = new Vector3(4.15f, 0.856f, localZ);
+                }
+
+                // 4. İç Garaj Cevher Arabası & Lazer İşleme Robotu Canlı Animasyonu
+                if (animatedCartInner != null)
+                {
+                    float sway = Mathf.Sin(Time.time * 0.85f) * 0.32f;
+                    animatedCartInner.localPosition = cartInnerBasePos + new Vector3(0f, 0f, sway);
+                }
+                if (animatedLaserBotPivot != null)
+                {
+                    float scanYaw = Mathf.Sin(Time.time * 1.65f) * 18f;
+                    float scanPitch = Mathf.Sin(Time.time * 3.1f) * 4.5f;
+                    animatedLaserBotPivot.localRotation = laserBotBaseRot * Quaternion.Euler(scanPitch, scanYaw, 0f);
+                }
+            }
+            else
             {
-                if (outputConveyorItems[i] == null) continue;
-                float t = Mathf.Repeat(conveyorPhase + i * (1f / Mathf.Max(1, outputConveyorItems.Length)), 1f);
-                outputConveyorItems[i].localPosition = new Vector3(0f, 0.19f, Mathf.Lerp(-0.58f, 0.58f, t));
+                for (int i = 0; i < intakeConveyorItems.Length; i++)
+                {
+                    if (intakeConveyorItems[i] == null) continue;
+                    float t = Mathf.Repeat(conveyorPhase + i * (1f / Mathf.Max(1, intakeConveyorItems.Length)), 1f);
+                    intakeConveyorItems[i].localPosition = new Vector3(0f, 0.19f, Mathf.Lerp(-0.62f, 0.62f, t));
+                }
+
+                for (int i = 0; i < outputConveyorItems.Length; i++)
+                {
+                    if (outputConveyorItems[i] == null) continue;
+                    float t = Mathf.Repeat(conveyorPhase + i * (1f / Mathf.Max(1, outputConveyorItems.Length)), 1f);
+                    outputConveyorItems[i].localPosition = new Vector3(0f, 0.19f, Mathf.Lerp(-0.58f, 0.58f, t));
+                }
             }
         }
 
@@ -656,7 +851,13 @@ namespace AstroCore.Buildings
             if (doorPositionsInitialized) return;
             if (doorLeftWing != null) doorLeftClosedPos = doorLeftWing.localPosition;
             if (doorRightWing != null) doorRightClosedPos = doorRightWing.localPosition;
-            if (doorLeftWing != null || doorRightWing != null) doorPositionsInitialized = true;
+            if (frontSlideDoorLeft != null) frontSlideLeftClosedPos = frontSlideDoorLeft.localPosition;
+            if (frontSlideDoorRight != null) frontSlideRightClosedPos = frontSlideDoorRight.localPosition;
+            if (sideDoorLeftWing != null) sideDoorLeftClosedPos = sideDoorLeftWing.localPosition;
+            if (sideDoorRightWing != null) sideDoorRightClosedPos = sideDoorRightWing.localPosition;
+            if (animatedCartInner != null) cartInnerBasePos = animatedCartInner.localPosition;
+            if (animatedLaserBotPivot != null) laserBotBaseRot = animatedLaserBotPivot.localRotation;
+            if (doorLeftWing != null || doorRightWing != null || frontSlideDoorLeft != null) doorPositionsInitialized = true;
         }
 
         private void EnsureReferences()

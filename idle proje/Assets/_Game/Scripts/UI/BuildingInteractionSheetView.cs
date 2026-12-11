@@ -220,6 +220,32 @@ namespace AstroCore.UI
         {
             if (heroTransform == null) return;
 
+            // 1. Şahıs (FPS) modunda ekranı temiz tut: maden/bina kartı otomatik açılıp imleci bozmasın;
+            // oyuncu madene bakıp [F] tuşuna bastığında kart açılır (ve imleç otomatik serbest kalır)!
+            bool inFirstPerson = cameraRig != null && cameraRig.IsFirstPerson;
+            if (inFirstPerson)
+            {
+                Keyboard kb = Keyboard.current;
+                if (kb != null && kb.fKey.wasPressedThisFrame)
+                {
+                    if (IsCardVisible)
+                    {
+                        CloseManual();
+                    }
+                    else
+                    {
+                        Component target = FirstPersonCrosshairUI.Instance != null && FirstPersonCrosshairUI.Instance.AimedMine != null
+                            ? (Component)FirstPersonCrosshairUI.Instance.AimedMine
+                            : FindNearestBuildingInProximity(heroTransform.position, out _);
+                        if (target != null)
+                        {
+                            InspectBuilding(target, manualClick: true);
+                        }
+                    }
+                }
+                return;
+            }
+
             Component nearest = FindNearestBuildingInProximity(heroTransform.position, out float nearestDist);
 
             if (dismissedProximityTarget != null && nearest != dismissedProximityTarget)

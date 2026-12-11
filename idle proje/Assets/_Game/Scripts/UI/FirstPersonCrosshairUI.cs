@@ -191,7 +191,7 @@ namespace AstroCore.UI
                 else
                 {
                     targetCol = DotMineColor;
-                    prompt = $"{resName}  [Sol Tık: Kaz]";
+                    prompt = $"{resName}  [Sol Tık: Kaz · F: Otomasyon]";
                 }
             }
             else if (IsAimingGlassSilos)

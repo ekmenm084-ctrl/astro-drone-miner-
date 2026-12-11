@@ -927,23 +927,28 @@ namespace AstroCore.Characters
 
             EnsureFirstPersonPickaxeViewModel();
 
-            // Sol tık / ekrana dokunma ile FPS kazma vuruşu ve kapı/silo etkileşimi (kamera sürüklemesi ile çakışmaz)
+            // 1. Şahıs (FPS) modunda sol tıkla kazma vurma veya kapı/silo etkileşimi (imleç gizli ve kilitliyken doğrudan crosshair hedeflenir!)
             if (BackpackInventoryModalUI.Instance != null && BackpackInventoryModalUI.Instance.IsOpen)
             {
                 fpPointerDownOutsideUi = false;
                 return;
             }
-
-            Pointer ptr = Pointer.current;
-            if (ptr != null && Time.timeScale > 0f)
+            if (BuildingInteractionSheetView.Instance != null && BuildingInteractionSheetView.Instance.IsCardVisible)
             {
-                var crosshair = FirstPersonCrosshairUI.Instance;
-                if (ptr.press.wasPressedThisFrame)
-                {
-                    fpPointerDownOutsideUi = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
-                    fpPointerDownPos = ptr.position.ReadValue();
+                fpPointerDownOutsideUi = false;
+                return;
+            }
 
-                    if (fpPointerDownOutsideUi && crosshair != null)
+            bool cursorLocked = Cursor.lockState == CursorLockMode.Locked;
+            Pointer ptr = Pointer.current;
+            Mouse mouse = Mouse.current;
+            var crosshair = FirstPersonCrosshairUI.Instance;
+
+            if (Time.timeScale > 0f && cursorLocked && mouse != null)
+            {
+                if (mouse.leftButton.wasPressedThisFrame)
+                {
+                    if (crosshair != null)
                     {
                         if (crosshair.IsAimingGlassSilos && boundBase != null)
                         {
@@ -957,42 +962,50 @@ namespace AstroCore.Characters
                                 boundBase.SellAndProcessStoredSiloOre();
                                 crosshair.TriggerHitConfirmPulse();
                             }
-                            fpPointerDownOutsideUi = false;
                         }
                         else if (crosshair.IsAimingBaseDoor && boundBase != null)
                         {
                             boundBase.EnterBaseThroughDoor();
-                            fpPointerDownOutsideUi = false;
                         }
                         else if (crosshair.IsAimingExitDoor && boundBase != null)
                         {
                             boundBase.ExitBaseThroughDoor();
-                            fpPointerDownOutsideUi = false;
                         }
                         else if (crosshair.AimedMine != null)
                         {
                             if (boundBase != null && boundBase.IsBackpackFull)
                             {
                                 boundBase.PerformManualPickaxeHit(crosshair.AimedMine, 1f);
-                                fpPointerDownOutsideUi = false;
                             }
                             else
                             {
                                 TriggerFirstPersonSwingNow();
                             }
                         }
+                        else
+                        {
+                            TriggerFirstPersonSwingNow();
+                        }
                     }
-                }
-                else if (ptr.press.isPressed && fpPointerDownOutsideUi)
-                {
-                    // Crosshair madendeyken basılı tutarak ardışık kazma vuruşu (sürükleme yoksa ve çanta dolu değilse)
-                    Vector2 cur = ptr.position.ReadValue();
-                    bool smallMove = (cur - fpPointerDownPos).sqrMagnitude <= 400f;
-                    bool packHasRoom = boundBase == null || !boundBase.IsBackpackFull;
-                    if (smallMove && packHasRoom && crosshair != null && crosshair.AimedMine != null && fpSwingCooldown <= 0f)
+                    else
                     {
                         TriggerFirstPersonSwingNow();
                     }
+                }
+                else if (mouse.leftButton.isPressed && crosshair != null && crosshair.AimedMine != null && fpSwingCooldown <= 0f)
+                {
+                    if (boundBase == null || !boundBase.IsBackpackFull)
+                    {
+                        TriggerFirstPersonSwingNow();
+                    }
+                }
+            }
+            else if (ptr != null && Time.timeScale > 0f && !cursorLocked)
+            {
+                if (ptr.press.wasPressedThisFrame)
+                {
+                    fpPointerDownOutsideUi = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
+                    fpPointerDownPos = ptr.position.ReadValue();
                 }
                 else if (ptr.press.wasReleasedThisFrame && fpPointerDownOutsideUi)
                 {

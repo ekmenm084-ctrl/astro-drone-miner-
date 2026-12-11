@@ -24,22 +24,21 @@ namespace AstroCore.Characters
         [Header("Referanslar")]
         [SerializeField] private IsometricCameraRig cameraRig;
 
-        // Kuzey Kutbu Ana Üs İç Mekan Sabit Engelleri (x, z, yarıçap): 4'lü Cam Silolar ve Hologram Konsol
+        // Kuzey Kutbu Yeni Blender Ana Üssü İç/Dış Sabit Engelleri (x, z, yarıçap):
         private static readonly Vector3[] NorthPoleBaseObstacles =
         {
-            new Vector3(-0.32f * StructureScale,  2.28f * StructureScale, 1.40f * StructureScale), // İç Mekan Merkez 4'lü Cam Silo Kümesi
-            new Vector3( 1.85f * StructureScale,  0.00f * StructureScale, 0.62f * StructureScale), // İç Mekan Kavisli Hologram Konsol Masası
+            new Vector3(-5.18f,  5.10f, 4.95f), // İç Mekan 4'lü Cam Silo Kümesi (Int_SiloPad)
+            new Vector3( 5.80f,  3.30f, 2.05f), // İç Mekan Kavisli Hologram Konsol Masaları (Int_HoloDesk)
+            new Vector3(-11.9f,  2.00f, 2.15f), // İç Mekan Hareketli Maden Taşıma Rayı (Int_Conv_Body)
+            new Vector3(13.80f, 13.50f, 4.20f), // Dış Sağ Büyük Rafineri Silosu 1
+            new Vector3(15.20f,  5.30f, 3.60f), // Dış Sağ Büyük Rafineri Silosu 2
+            new Vector3(-20.4f, 12.80f, 3.60f), // Dış Sol Cevher Besleme Haznesi (Hopper)
         };
 
-        // 5x Ana Üs Duvar Segmentleri (ax, az, bx, bz) — Ön X-Şimşek Kapısı (x: -8.00 .. +6.00) TAM AÇIKTIR!
-        private static readonly Vector4[] BaseWallSegments =
-        {
-            new Vector4(-3.85f * StructureScale,  5.02f * StructureScale,  3.85f * StructureScale,  5.02f * StructureScale), // Kuzey Arka Duvar
-            new Vector4( 3.82f * StructureScale, -1.12f * StructureScale,  3.82f * StructureScale,  5.02f * StructureScale), // Doğu Yan Duvar
-            new Vector4(-3.82f * StructureScale, -1.12f * StructureScale, -3.82f * StructureScale,  5.02f * StructureScale), // Batı Yan Duvar
-            new Vector4(-3.85f * StructureScale, -1.12f * StructureScale, -1.60f * StructureScale, -1.12f * StructureScale), // Güney Duvar Sol Kanat (Kapı Solu)
-            new Vector4( 1.20f * StructureScale, -1.12f * StructureScale,  3.85f * StructureScale, -1.12f * StructureScale), // Güney Duvar Sağ Kanat (Kapı Sağı)
-        };
+        // Blender Ana Üs Kubbe Merkezi & Yarıçapı (Ön garaj kapısı X: -4.1..+4.1, Z < -6.5 tam açık!)
+        private static readonly Vector2 BlenderDomeCenterXZ = new Vector2(-2.25f, 3.53f);
+        private const float BlenderDomeWallRadius = 14.15f;
+        private const float BlenderDomeWallHalfThickness = 0.72f;
 
         private CharacterRigController cachedRig;
         private Transform lastChild;
@@ -323,28 +322,23 @@ namespace AstroCore.Characters
 
             const float heroRadius = 0.38f * 2.0f;
 
-            // 1. Kuzey Kutbu 5x Ana Koloni Üssü Duvarları ve İç Mekan Engelleri (Yalnızca Kuzey Kutbu üs bölgesindeyken aktif!)
+            // 1. Kuzey Kutbu Yeni Blender Ana Koloni Üssü Kubbe Duvarı ve İç/Dış Engeller (Yalnızca Kuzey Kutbu üs bölgesindeyken aktif!)
             if (candidate.y > -12f && (candidate.x * candidate.x + candidate.z * candidate.z) < 55f * 55f)
             {
                 Vector2 xz = new Vector2(candidate.x, candidate.z);
-                const float wallHalfThickness = 0.22f * StructureScale;
 
-                for (int w = 0; w < BaseWallSegments.Length; w++)
+                // Dairesel Kubbe Duvarı (Ön garaj kapısı X: -3.9..+3.9, Z < -6.5 tamamen açık geçit!)
+                bool inFrontDoorwayCorridor = xz.x >= -3.85f && xz.x <= 3.85f && xz.y <= -6.20f;
+                if (!inFrontDoorwayCorridor)
                 {
-                    Vector4 seg = BaseWallSegments[w];
-                    Vector2 a = new Vector2(seg.x, seg.y);
-                    Vector2 b = new Vector2(seg.z, seg.w);
-                    Vector2 ab = b - a;
-                    float lenSq = ab.sqrMagnitude;
-                    float t = lenSq > 1e-5f ? Mathf.Clamp01(Vector2.Dot(xz - a, ab) / lenSq) : 0f;
-                    Vector2 closest = a + ab * t;
-                    Vector2 diff = xz - closest;
-                    float d = diff.magnitude;
-                    float minD = heroRadius + wallHalfThickness;
-                    if (d < minD)
+                    Vector2 toHero = xz - BlenderDomeCenterXZ;
+                    float r = toHero.magnitude;
+                    float innerLimit = BlenderDomeWallRadius - BlenderDomeWallHalfThickness - heroRadius;
+                    float outerLimit = BlenderDomeWallRadius + BlenderDomeWallHalfThickness + heroRadius;
+                    if (r > innerLimit && r < outerLimit)
                     {
-                        Vector2 push = d > 1e-4f ? (diff / d) : Vector2.down;
-                        xz = closest + push * minD;
+                        Vector2 radialDir = r > 1e-4f ? (toHero / r) : Vector2.down;
+                        xz = BlenderDomeCenterXZ + radialDir * (r < BlenderDomeWallRadius ? innerLimit : outerLimit);
                     }
                 }
 
@@ -424,28 +418,34 @@ namespace AstroCore.Characters
 
             float x = worldPos.x;
             float z = worldPos.z;
-            const float interiorFloorY = 0.18f * StructureScale; // 0.90f
-            const float entryPadTopY = 0.42f;
+            const float platformDeckY = 1.66f; // Blender Platform_TopDeck / InnerFloor üst yüzeyi (0.37 * 4.5)
+            const float garageFloorY  = 1.92f; // Garaj eşiği (0.43 * 4.5)
 
-            // 5x Üs iç zemini (x: -19.1..+19.1, z: -5.25..+25.25 -> y = 0.90f)
-            if (x >= -3.82f * StructureScale && x <= 3.82f * StructureScale
-                && z >= -1.05f * StructureScale && z <= 5.05f * StructureScale)
+            // Ön garaj eşik alanı (X: -4.6..+4.6, Z: -15.2..-8.5)
+            if (x >= -4.6f && x <= 4.6f && z >= -15.2f && z <= -8.5f)
             {
-                return interiorFloorY;
+                return garageFloorY;
             }
 
-            // Ön kapı eşik rampası ve dıştaki 5x Camgöbeği Giriş Platformu (x: -8.0..+6.0, z: -12.6..-5.25)
-            if (x >= -1.60f * StructureScale && x <= 1.20f * StructureScale
-                && z >= -12.6f && z < -1.05f * StructureScale)
-            {
-                if (z >= -8.25f)
-                {
-                    float rampToInterior = Mathf.SmoothStep(-8.25f, -1.05f * StructureScale, z);
-                    return Mathf.Lerp(entryPadTopY, interiorFloorY, rampToInterior);
-                }
+            // Ana Blender üs platformu (X: -25.4..+23.6, Z: -19.5..+26.0) + çevresel yumuşak çıkış rampası (2.6m)
+            const float minX = -25.4f;
+            const float maxX =  23.6f;
+            const float minZ = -20.5f;
+            const float maxZ =  26.0f;
+            const float rampMargin = 2.8f;
 
-                float stepOntoPad = Mathf.SmoothStep(-12.6f, -11.4f, z);
-                return Mathf.Lerp(0.02f, entryPadTopY, stepOntoPad);
+            float dx = Mathf.Max(0f, Mathf.Max(minX - x, x - maxX));
+            float dz = Mathf.Max(0f, Mathf.Max(minZ - z, z - maxZ));
+            float edgeDist = Mathf.Sqrt(dx * dx + dz * dz);
+
+            if (edgeDist <= 0.001f)
+            {
+                return platformDeckY;
+            }
+            if (edgeDist < rampMargin)
+            {
+                float t = 1f - (edgeDist / rampMargin);
+                return Mathf.Lerp(0.02f, platformDeckY, t * t * (3f - 2f * t));
             }
 
             return 0.02f;
