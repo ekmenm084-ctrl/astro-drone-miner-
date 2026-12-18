@@ -999,6 +999,33 @@ namespace AstroCore.EditorTools
             var sceneCamRig = Object.FindAnyObjectByType<AstroCore.CameraInput.IsometricCameraRig>();
             camToggleCtrl.WireReferences(camBtn, camBtnImg, camIsoSp, camFpsSp, sceneCamRig);
 
+            // Kamera butonunun alt köşesine net [V] kısayol rozeti ekle (1. Şahıs <-> İzometrik geçişi)
+            var keyBadgeGo = new GameObject("CameraKeyBadge");
+            keyBadgeGo.transform.SetParent(camBtnGo.transform, false);
+            var kbRt = keyBadgeGo.AddComponent<RectTransform>();
+            kbRt.anchorMin = new Vector2(0.5f, 0f);
+            kbRt.anchorMax = new Vector2(0.5f, 0f);
+            kbRt.pivot = new Vector2(0.5f, 0.5f);
+            kbRt.anchoredPosition = new Vector2(0f, -6f);
+            kbRt.sizeDelta = new Vector2(46f, 22f);
+            var kbBg = keyBadgeGo.AddComponent<UnityEngine.UI.Image>();
+            kbBg.color = new Color(0.04f, 0.09f, 0.16f, 0.92f);
+            kbBg.raycastTarget = false;
+            var kbTxtGo = new GameObject("Label");
+            kbTxtGo.transform.SetParent(keyBadgeGo.transform, false);
+            var kbTxtRt = kbTxtGo.AddComponent<RectTransform>();
+            kbTxtRt.anchorMin = Vector2.zero;
+            kbTxtRt.anchorMax = Vector2.one;
+            kbTxtRt.offsetMin = Vector2.zero;
+            kbTxtRt.offsetMax = Vector2.zero;
+            var kbTmp = kbTxtGo.AddComponent<TextMeshProUGUI>();
+            kbTmp.text = "[V]";
+            kbTmp.fontSize = 13f;
+            kbTmp.fontStyle = FontStyles.Bold;
+            kbTmp.color = new Color(0.32f, 0.96f, 1.00f, 1f);
+            kbTmp.alignment = TextAlignmentOptions.Midline;
+            kbTmp.raycastTarget = false;
+
             EditorUtility.SetDirty(widgetRoot);
             return joystick;
         }

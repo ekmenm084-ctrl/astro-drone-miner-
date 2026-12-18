@@ -141,6 +141,12 @@ namespace AstroCore.CameraInput
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
+            if (!targetCamera.orthographic)
+            {
+                targetCamera.orthographic = true;
+            }
+            EnsureFirstPersonHeroRoot();
+            ApplyHeroShadowOnlyMode(false);
 
             HandleIsometricScrollZoom();
 
@@ -229,10 +235,17 @@ namespace AstroCore.CameraInput
                 pivotUp = fpsUp;
                 tangentFrameRotation = fpsFrameRotation;
 
+                var baseCtrl = AstroCore.Buildings.ColonyBaseController.Instance;
+                if (baseCtrl != null)
+                {
+                    desiredOrthoSize = Mathf.Clamp(baseCtrl.IsHeroInsideBase ? 32f : defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
+                }
+
                 targetCamera.orthographic = true;
                 targetCamera.orthographicSize = desiredOrthoSize;
                 targetCamera.nearClipPlane = 0.3f;
                 targetCamera.farClipPlane = 2200f;
+                zoomVelocity = 0f;
 
                 if (firstPersonHeroRoot != null)
                 {

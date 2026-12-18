@@ -64,6 +64,7 @@ namespace AstroCore.UI
             Instance = this;
             ResetPointerState();
             RefreshSprintVisual();
+            SyncWheelVisibility(force: true);
         }
 
         private void OnDisable()
@@ -142,19 +143,22 @@ namespace AstroCore.UI
 
         private bool lastHiddenState;
 
+        private void SyncWheelVisibility(bool force = false)
+        {
+            bool hideTouchWheel = Cursor.lockState == CursorLockMode.Locked;
+            if (!force && hideTouchWheel == lastHiddenState) return;
+            lastHiddenState = hideTouchWheel;
+            UnityEngine.UI.Graphic[] graphics = GetComponentsInChildren<UnityEngine.UI.Graphic>(true);
+            for (int i = 0; i < graphics.Length; i++)
+            {
+                if (graphics[i] != null) graphics[i].enabled = !hideTouchWheel;
+            }
+        }
+
         private void Update()
         {
             // 1. Şahıs (FPS) modunda imleç kilitli ve gizliyken ekrandaki dokunmatik joystick halkasını ve "HAREKET" yazısını tamamen gizle
-            bool hideTouchWheel = Cursor.lockState == CursorLockMode.Locked;
-            if (hideTouchWheel != lastHiddenState)
-            {
-                lastHiddenState = hideTouchWheel;
-                UnityEngine.UI.Graphic[] graphics = GetComponentsInChildren<UnityEngine.UI.Graphic>(true);
-                for (int i = 0; i < graphics.Length; i++)
-                {
-                    if (graphics[i] != null) graphics[i].enabled = !hideTouchWheel;
-                }
-            }
+            SyncWheelVisibility();
 
             Vector2 kbInput = ReadKeyboardInput(out bool shiftHeld);
 

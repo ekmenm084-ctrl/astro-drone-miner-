@@ -48,16 +48,8 @@ namespace AstroCore.UI
             }
         }
 
-        private void Update()
-        {
-            if (UIManager.Instance != null
-                && UIManager.Instance.CurrentScreen == UIScreenType.GameplayHUD
-                && Keyboard.current != null
-                && Keyboard.current.vKey.wasPressedThisFrame)
-            {
-                OnToggleClicked();
-            }
-        }
+        // Not: V kısayol tuşu tek noktadan IsometricCameraRig.HandleViewModeShortcutKeys() tarafından yönetilir
+        // (çift tetiklenip aynı karede tekrar 1. Şahsa dönmesini önlemek için burada tekrar okunmaz).
 
         public void WireReferences(Button btn, Image img, Sprite isoSprite, Sprite fpsSprite, IsometricCameraRig rig = null)
         {
