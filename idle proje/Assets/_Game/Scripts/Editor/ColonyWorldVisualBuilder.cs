@@ -173,9 +173,11 @@ namespace AstroCore.EditorTools
             Vector3 reservedPad = SphericalPlanetMath.ProjectToSurface(new Vector3(-44f, 0f, 18f));
             Vector3 reservedMine1 = SphericalPlanetMath.ProjectToSurface(new Vector3(-38f, 0f, -29f));
             Vector3 reservedMine2 = SphericalPlanetMath.ProjectToSurface(new Vector3( 37f, 0f, -30f));
+            Vector3 reservedDroneDepot = SphericalPlanetMath.ProjectToSurface(new Vector3(33.5f, 0f, -2.5f));
             OccupiedSphereFeatures.Add(new Vector4(reservedPad.x, reservedPad.y, reservedPad.z, 21f));
             OccupiedSphereFeatures.Add(new Vector4(reservedMine1.x, reservedMine1.y, reservedMine1.z, 21f));
             OccupiedSphereFeatures.Add(new Vector4(reservedMine2.x, reservedMine2.y, reservedMine2.z, 21f));
+            OccupiedSphereFeatures.Add(new Vector4(reservedDroneDepot.x, reservedDroneDepot.y, reservedDroneDepot.z, 17f));
 
             // 2. KÜRE YÜZEYİ KAYALIK KANYONLAR, SİVRİ DAĞLAR VE ÇARPMA KRATERLERİ (Referans Görsel Birebir Stili!)
             var landmarksRoot = new GameObject("SphericalPlanetLandmarks");
@@ -415,10 +417,11 @@ namespace AstroCore.EditorTools
 
                 var dep = ms.GetComponent<Mining.OreVeinDepletion>();
                 if (dep == null) dep = ms.gameObject.AddComponent<Mining.OreVeinDepletion>();
-                dep.ConfigureDepletion(veinIntegrity, regenDelay: 24f);
+                dep.ConfigureDepletion(veinIntegrity, regenDelay: 6f, percentPerSec: 0.025f);
                 var depSo = new SerializedObject(dep);
                 depSo.FindProperty("maxIntegrity").floatValue = veinIntegrity;
-                depSo.FindProperty("regenerationDelaySeconds").floatValue = 24f;
+                depSo.FindProperty("regenerationDelaySeconds").floatValue = 6f;
+                depSo.FindProperty("regenPercentPerSecond").floatValue = 0.025f;
                 depSo.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(dep);
 
@@ -457,7 +460,11 @@ namespace AstroCore.EditorTools
                 RebuildLaunchpadVisuals(launchpad, m, meshes);
             }
 
-            // 3. Başlangıçta Otonom Dronelar Kaldırılır (Oyuncu ilerledikçe Hangar'dan drone üretebilir)
+            // 2c. Geç Aşama Kazıcı Drone Prefab'ı + Ayrı Drone Maden Deposu (Basit Modüler Placeholder Modeller — İleride Özel Modellerle Tek Adımda Değişir!)
+            MiningDroneUnit miningDronePrefab = EnsureMiningDronePlaceholderPrefab(m, meshes);
+            BuildDroneStorageDepotInScene(colonyRoot, m, meshes, miningDronePrefab);
+
+            // 3. Başlangıçta Otonom Dronelar Kaldırılır (Oyuncu ilerledikçe Drone Deposundan satın alır)
             DroneController[] drones = Object.FindObjectsByType<DroneController>();
             for (int i = 0; i < drones.Length; i++)
             {
@@ -1592,6 +1599,130 @@ namespace AstroCore.EditorTools
             {
                 AttachSingleWorldBar(baseCtrl.transform, new Vector3(-1.35f, 4.95f, 0.45f), worldBarBg, "Ana Koloni Üssü & Depo");
             }
+
+            DroneStorageDepot droneDepot = Object.FindAnyObjectByType<DroneStorageDepot>();
+            if (droneDepot != null)
+            {
+                AttachSingleWorldBar(droneDepot.transform, new Vector3(0f, 3.15f, 0f), worldBarBg, "Drone Maden Deposu");
+            }
+        }
+
+        private static MiningDroneUnit EnsureMiningDronePlaceholderPrefab(Dictionary<string, Material> m, Dictionary<string, Mesh> meshes)
+        {
+            EnsureFolder("Assets/_Game/Prefabs");
+            EnsureFolder("Assets/_Game/Prefabs/Drones");
+            const string prefabPath = "Assets/_Game/Prefabs/Drones/Prefab_MiningDrone.prefab";
+
+            var root = new GameObject("Prefab_MiningDrone");
+            root.transform.localScale = Vector3.one * 2.2f;
+
+            // Özel model değişimi için tek ebeveyn kök: "DroneVisualModel"
+            var visualRoot = new GameObject("DroneVisualModel");
+            visualRoot.transform.SetParent(root.transform, false);
+
+            MeshPart("HullCore", meshes["BevelBox_Soft"], visualRoot.transform, Vector3.zero, Vector3.zero, new Vector3(0.95f, 0.46f, 1.15f), m["CeramicWhite"]);
+            MeshPart("HullTopArmor", meshes["BevelBox_Unit"], visualRoot.transform, new Vector3(0f, 0.24f, -0.05f), Vector3.zero, new Vector3(0.72f, 0.16f, 0.84f), m["HabitatCobalt"]);
+            MeshPart("SensorEye", meshes["BevelBox_Flat"], visualRoot.transform, new Vector3(0f, 0.04f, 0.56f), Vector3.zero, new Vector3(0.42f, 0.16f, 0.12f), m["GlowCyan"]);
+
+            Vector3[] armOffsets =
+            {
+                new Vector3(-0.62f, 0.10f,  0.52f),
+                new Vector3( 0.62f, 0.10f,  0.52f),
+                new Vector3(-0.62f, 0.10f, -0.52f),
+                new Vector3( 0.62f, 0.10f, -0.52f),
+            };
+            var rotors = new Transform[4];
+            for (int i = 0; i < 4; i++)
+            {
+                MeshPart($"Arm_{i}", meshes["BevelBox_Flat"], visualRoot.transform, armOffsets[i] * 0.55f, Vector3.zero, new Vector3(0.22f, 0.08f, 0.22f), m["SlateTrim"]);
+                Prim($"ThrusterPod_{i}", PrimitiveType.Cylinder, visualRoot.transform, armOffsets[i], Vector3.zero, new Vector3(0.32f, 0.08f, 0.32f), m["SlateNavy"]);
+                var rotorPivot = new GameObject($"Rotor_{i}");
+                rotorPivot.transform.SetParent(visualRoot.transform, false);
+                rotorPivot.transform.localPosition = armOffsets[i] + new Vector3(0f, 0.10f, 0f);
+                MeshPart("BladeA", meshes["BevelBox_Flat"], rotorPivot.transform, Vector3.zero, Vector3.zero, new Vector3(0.56f, 0.025f, 0.07f), m["GlowCyan"]);
+                MeshPart("BladeB", meshes["BevelBox_Flat"], rotorPivot.transform, Vector3.zero, new Vector3(0f, 90f, 0f), new Vector3(0.56f, 0.025f, 0.07f), m["GlowCyan"]);
+                rotors[i] = rotorPivot.transform;
+            }
+
+            // Alt kargo haznesi (cevher taşırken parlar)
+            GameObject cargoPod = MeshPart("CargoPod", meshes["CrystalChunk"], visualRoot.transform, new Vector3(0f, -0.36f, 0f), Vector3.zero, new Vector3(0.48f, 0.42f, 0.48f), m["GlowGold"]);
+            // Kazı lazer ışını (maden üstünde kazarken yanar)
+            GameObject beamObj = Prim("MiningLaserBeam", PrimitiveType.Cylinder, visualRoot.transform, new Vector3(0f, -2.85f, 0f), Vector3.zero, new Vector3(0.11f, 2.65f, 0.11f), m["VfxPlasmaBeam"]);
+
+            var droneUnit = root.AddComponent<MiningDroneUnit>();
+            droneUnit.WireVisuals(rotors, beamObj, cargoPod);
+
+            var prefabGo = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            Object.DestroyImmediate(root);
+            return prefabGo != null ? prefabGo.GetComponent<MiningDroneUnit>() : null;
+        }
+
+        private static void BuildDroneStorageDepotInScene(Transform colonyRoot, Dictionary<string, Material> m, Dictionary<string, Mesh> meshes, MiningDroneUnit dronePrefab)
+        {
+            if (colonyRoot == null) return;
+            Transform oldDepot = colonyRoot.transform.Find("DroneStorageDepot");
+            if (oldDepot != null) Object.DestroyImmediate(oldDepot.gameObject);
+
+            Vector3 rawPos = new Vector3(33.5f, 0f, -2.5f);
+            Vector3 up = SphericalPlanetMath.GetSurfaceNormal(rawPos);
+            Vector3 surfPos = SphericalPlanetMath.GetSurfacePointFromNormal(up, -0.14f);
+
+            var depotGo = new GameObject("DroneStorageDepot");
+            depotGo.transform.SetParent(colonyRoot, false);
+            depotGo.transform.position = surfPos;
+            depotGo.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(up, -18f);
+            depotGo.transform.localScale = Vector3.one * StructureScale;
+
+            // Özel model değişimi için tek ebeveyn kök: "DroneDepotVisualModel"
+            var visualRoot = new GameObject("DroneDepotVisualModel");
+            visualRoot.transform.SetParent(depotGo.transform, false);
+
+            // 1. İniş Platformu ve Neon Halka
+            Prim("DepotBaseDeck", PrimitiveType.Cylinder, visualRoot.transform, new Vector3(0f, 0.10f, 0f), Vector3.zero, new Vector3(3.35f, 0.10f, 3.35f), m["SlateTrim"]);
+            Prim("DepotLandingPad", PrimitiveType.Cylinder, visualRoot.transform, new Vector3(-0.48f, 0.17f, 0.10f), Vector3.zero, new Vector3(1.85f, 0.05f, 1.85f), m["SlateNavy"]);
+            MeshPart("DepotLandingRing", meshes["Torus_Inner"], visualRoot.transform, new Vector3(-0.48f, 0.21f, 0.10f), Vector3.zero, new Vector3(0.95f, 0.65f, 0.95f), m["GlowCyan"]);
+
+            var padAnchor = new GameObject("DepotLandingPadAnchor");
+            padAnchor.transform.SetParent(depotGo.transform, false);
+            padAnchor.transform.localPosition = new Vector3(-0.48f, 0.35f, 0.10f);
+
+            // 2. Ayrı Şeffaf Drone Cevher Deposu Tankı (İçinde doldukça yükselen cevher yığını!)
+            var tankRoot = new GameObject("DepotStorageTank");
+            tankRoot.transform.SetParent(visualRoot.transform, false);
+            tankRoot.transform.localPosition = new Vector3(0.76f, 0.16f, -0.15f);
+
+            Prim("TankBase", PrimitiveType.Cylinder, tankRoot.transform, new Vector3(0f, 0.12f, 0f), Vector3.zero, new Vector3(1.24f, 0.12f, 1.24f), m["CeramicWhite"]);
+            Prim("TankNeonBase", PrimitiveType.Cylinder, tankRoot.transform, new Vector3(0f, 0.24f, 0f), Vector3.zero, new Vector3(1.16f, 0.03f, 1.16f), m["GlowGold"]);
+            MeshPart("TankGlassWall", meshes["HollowSiloGlass"], tankRoot.transform, new Vector3(0f, 0.26f, 0f), Vector3.zero, new Vector3(0.86f, 0.96f, 0.86f), m["SiloGlass"]);
+            Prim("TankCap", PrimitiveType.Cylinder, tankRoot.transform, new Vector3(0f, 1.82f, 0f), Vector3.zero, new Vector3(1.28f, 0.14f, 1.28f), m["HabitatOrange"]);
+
+            var pilePivot = new GameObject("DepotOreFillPile");
+            pilePivot.transform.SetParent(tankRoot.transform, false);
+            pilePivot.transform.localPosition = new Vector3(0f, 0.28f, 0f);
+            MeshPart("OreChunkA", meshes["CrystalChunk"], pilePivot.transform, new Vector3(-0.16f, 0.36f,  0.12f), new Vector3(8f, 20f, 0f), new Vector3(0.54f, 0.88f, 0.54f), m["GlowCyan"]);
+            MeshPart("OreChunkB", meshes["CrystalChunk"], pilePivot.transform, new Vector3( 0.18f, 0.42f, -0.10f), new Vector3(-10f, 55f, 6f), new Vector3(0.56f, 0.96f, 0.56f), m["GlowGold"]);
+            MeshPart("OreChunkC", meshes["CrystalChunk"], pilePivot.transform, new Vector3( 0.02f, 0.30f, -0.22f), new Vector3(14f, -35f, -8f), new Vector3(0.48f, 0.72f, 0.48f), m["GlowOrange"]);
+
+            // 3. Dönen Drone Sinyal Kulesi
+            MeshPart("SignalMast", meshes["BevelBox_Unit"], visualRoot.transform, new Vector3(-0.98f, 0.88f, -0.82f), Vector3.zero, new Vector3(0.24f, 1.45f, 0.24f), m["CeramicWhite"]);
+            var spinner = new GameObject("DepotBeaconSpinner");
+            spinner.transform.SetParent(visualRoot.transform, false);
+            spinner.transform.localPosition = new Vector3(-0.98f, 1.72f, -0.82f);
+            MeshPart("DishBar", meshes["BevelBox_Flat"], spinner.transform, Vector3.zero, Vector3.zero, new Vector3(0.72f, 0.12f, 0.14f), m["HabitatCobalt"]);
+            Prim("BeaconOrb", PrimitiveType.Sphere, spinner.transform, new Vector3(0f, 0.16f, 0f), Vector3.zero, new Vector3(0.22f, 0.22f, 0.22f), m["GlowCyan"]);
+
+            EnsureBoxCollider(depotGo, new Vector3(0f, 1.05f, 0f), new Vector3(3.2f, 2.2f, 3.2f));
+
+            var depotCtrl = depotGo.AddComponent<DroneStorageDepot>();
+            depotCtrl.WireReferences(dronePrefab, padAnchor.transform, pilePivot.transform, spinner.transform);
+
+            var dSo = new SerializedObject(depotCtrl);
+            dSo.FindProperty("miningDronePrefab").objectReferenceValue = dronePrefab;
+            dSo.FindProperty("landingPadAnchor").objectReferenceValue = padAnchor.transform;
+            dSo.FindProperty("depotOreFillPile").objectReferenceValue = pilePivot.transform;
+            dSo.FindProperty("beaconSpinner").objectReferenceValue = spinner.transform;
+            dSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(depotGo);
         }
 
         private static void AttachSingleWorldBar(Transform stationRoot, Vector3 localOffset, Sprite bgSprite, string customTitle)

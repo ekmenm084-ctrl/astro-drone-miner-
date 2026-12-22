@@ -26,7 +26,7 @@ namespace AstroCore.SaveSystem
     [Serializable]
     public sealed class GameSaveData
     {
-        public int saveVersion = 4;
+        public int saveVersion = 5;
         public long lastSaveUtcTicks;
 
         // Ekonomi
@@ -50,6 +50,10 @@ namespace AstroCore.SaveSystem
         public int launchpadLevel = 1;
         public List<string> automatedMineNames = new List<string>();
         public List<string> unlockedMineNames = new List<string>();
+        public int purchasedMiningDrones;
+        public double depotCopperOre;
+        public double depotIronOre;
+        public double depotSulfurOre;
 
         // Gezegen İlerlemesi ve Seçili 3D Karakter
         public string activePlanetId = "DESERT-01";
@@ -71,7 +75,7 @@ namespace AstroCore.SaveSystem
     {
         public static SaveManager Instance { get; private set; }
 
-        private const int CurrentSaveVersion = 4;
+        private const int CurrentSaveVersion = 5;
         private const string SaveFileName = "astrocore_save.json";
         private const float AutoSaveIntervalSeconds = 20f;
 
@@ -305,6 +309,11 @@ namespace AstroCore.SaveSystem
                 ColonyBaseController.Instance.ResetOres();
             }
 
+            if (DroneStorageDepot.Instance != null)
+            {
+                DroneStorageDepot.Instance.ResetDepotProgress();
+            }
+
             if (PlanetManager.Instance != null)
             {
                 PlanetManager.Instance.ResetAllProgress();
@@ -358,6 +367,15 @@ namespace AstroCore.SaveSystem
 
             LaunchpadStation padSt = FindAnyObjectByType<LaunchpadStation>();
             if (padSt != null) data.launchpadLevel = padSt.Level;
+
+            DroneStorageDepot depot = DroneStorageDepot.Instance != null ? DroneStorageDepot.Instance : FindAnyObjectByType<DroneStorageDepot>();
+            if (depot != null)
+            {
+                data.purchasedMiningDrones = depot.ActiveDroneCount;
+                data.depotCopperOre = depot.StoredCopperOre;
+                data.depotIronOre = depot.StoredIronOre;
+                data.depotSulfurOre = depot.StoredSulfurOre;
+            }
         }
 
         private static void RestoreBuildingLevels(GameSaveData data)
@@ -383,6 +401,12 @@ namespace AstroCore.SaveSystem
 
             LaunchpadStation padSt = FindAnyObjectByType<LaunchpadStation>();
             if (padSt != null) padSt.SetLevel(Mathf.Max(1, data.launchpadLevel));
+
+            DroneStorageDepot depot = DroneStorageDepot.Instance != null ? DroneStorageDepot.Instance : FindAnyObjectByType<DroneStorageDepot>();
+            if (depot != null)
+            {
+                depot.RestoreDronesAndStorage(data.purchasedMiningDrones, data.depotCopperOre, data.depotIronOre, data.depotSulfurOre);
+            }
         }
     }
 }

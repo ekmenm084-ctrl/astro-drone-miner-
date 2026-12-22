@@ -26,6 +26,7 @@ namespace AstroCore.UI
         [SerializeField] private RefineryStation refineryStation;
         [SerializeField] private LaunchpadStation launchpadStation;
         [SerializeField] private DroneHub droneHub;
+        [SerializeField] private DroneStorageDepot droneDepot;
         [SerializeField] private ColonyBaseController colonyBase;
         [SerializeField] private string customDisplayTitle;
 
@@ -135,13 +136,16 @@ namespace AstroCore.UI
                     if (headerText != null) headerText.text = $"{title} · Ham Damar";
                     fill = miningStation.VeinIntegrityRatio;
                     barCol = miningStation.IsVeinDepleted
-                        ? new Color(0.88f, 0.34f, 0.26f, 1f)
-                        : new Color(1.00f, 0.70f, 0.24f, 1f);
+                        ? new Color(0.88f, 0.42f, 0.24f, 1f)
+                        : (miningStation.IsVeinRegenerating ? new Color(0.32f, 0.90f, 1.00f, 1f) : new Color(1.00f, 0.70f, 0.24f, 1f));
                     if (statusText != null)
                     {
+                        int pct = Mathf.RoundToInt(fill * 100f);
                         statusText.text = miningStation.IsVeinDepleted
-                            ? $"Damar Tükendi ({miningStation.VeinRegenRemainingSeconds:0}s) · Yeni Maden Aç!"
-                            : $"Damar %{Mathf.RoundToInt(fill * 100f)} · Kazıcı: {miningStation.RigBuildCost.ToShortString()} Cr";
+                            ? $"Rezerv Yenileniyor %{pct} ↑ · Yeni Maden Aç!"
+                            : (miningStation.IsVeinRegenerating
+                                ? $"Damar %{pct} ↑ · Kazıcı: {miningStation.RigBuildCost.ToShortString()} Cr"
+                                : $"Damar %{pct} · Kazıcı: {miningStation.RigBuildCost.ToShortString()} Cr");
                     }
                 }
                 else
@@ -152,16 +156,47 @@ namespace AstroCore.UI
                     if (miningStation.IsOvercharged)
                     {
                         barCol = new Color(0.25f, 1.00f, 0.58f, 1f);
-                        if (statusText != null) statusText.text = $">> 2X HIZ ({miningStation.OverchargeRemainingSeconds:0}s) · {miningStation.ProductionPerSecond:0.0}/sn";
+                        if (statusText != null) statusText.text = $">> 2X HIZ ({miningStation.OverchargeRemainingSeconds:0}s) · Sol Tık: Al ({miningStation.StoredOre.ToShortString()})";
                     }
                     else if (miningStation.IsStorageFull)
                     {
                         barCol = new Color(1.00f, 0.42f, 0.28f, 1f);
-                        if (statusText != null) statusText.text = "DEPO DOLU!";
+                        if (statusText != null) statusText.text = $"DEPO DOLU ({miningStation.StoredOre.ToShortString()}) · Sol Tıkla Hepsini Al!";
+                    }
+                    else if (miningStation.StoredOre.ToDouble() >= 1d)
+                    {
+                        barCol = new Color(0.26f, 0.96f, 0.64f, 1f);
+                        if (statusText != null) statusText.text = $"Depo: {miningStation.StoredOre.ToShortString()}/{miningStation.MaxCapacity.ToShortString()} · Sol Tıkla Al!";
                     }
                     else
                     {
                         if (statusText != null) statusText.text = $"{miningStation.StoredOre.ToShortString()} / {miningStation.MaxCapacity.ToShortString()} ({miningStation.ProductionPerSecond:0.0}/sn)";
+                    }
+                }
+            }
+            else if (droneDepot != null)
+            {
+                if (headerText != null) headerText.text = $"Drone Maden Deposu · {droneDepot.ActiveDroneCount}/{DroneStorageDepot.MaxMiningDrones}";
+                if (!droneDepot.IsDroneTechUnlocked())
+                {
+                    droneDepot.GetProgressionCounts(out int unl, out int aut);
+                    fill = Mathf.Clamp01(((float)unl / DroneStorageDepot.RequiredUnlockedMines + (float)aut / DroneStorageDepot.RequiredAutomatedMines) * 0.5f);
+                    barCol = new Color(0.96f, 0.56f, 0.22f, 1f);
+                    if (statusText != null) statusText.text = $"İleri Aşama · Maden {unl}/3 · Kazıcı {aut}/2";
+                }
+                else
+                {
+                    fill = droneDepot.FillRatio;
+                    barCol = droneDepot.TotalStoredOre >= 1d
+                        ? new Color(0.26f, 0.98f, 0.66f, 1f)
+                        : new Color(0.26f, 0.86f, 1.00f, 1f);
+                    if (statusText != null)
+                    {
+                        statusText.text = droneDepot.TotalStoredOre >= 1d
+                            ? $"Depo: {droneDepot.TotalStoredOre:0}/{droneDepot.MaxStorageCapacity:0} · Sol Tıkla Çek!"
+                            : (droneDepot.ActiveDroneCount > 0
+                                ? $"Dronelar Kazıyor · Depo: 0/{droneDepot.MaxStorageCapacity:0}"
+                                : $"Drone Al: {droneDepot.NextDroneCost.ToShortString()} Cr ([F] / Tıkla)");
                     }
                 }
             }
@@ -242,6 +277,7 @@ namespace AstroCore.UI
             if (refineryStation == null) refineryStation = p.GetComponent<RefineryStation>();
             if (launchpadStation == null) launchpadStation = p.GetComponent<LaunchpadStation>();
             if (droneHub == null) droneHub = p.GetComponent<DroneHub>();
+            if (droneDepot == null) droneDepot = p.GetComponent<DroneStorageDepot>();
             if (colonyBase == null) colonyBase = p.GetComponent<ColonyBaseController>();
         }
     }

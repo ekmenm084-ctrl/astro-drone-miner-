@@ -788,6 +788,19 @@ namespace AstroCore.Characters
                             else if (boundBase.StoredBaseOre >= 0.5d) boundBase.SellAndProcessStoredSiloOre();
                             return;
                         }
+                        if (cur.TryGetComponent<DroneStorageDepot>(out var clickedDepot))
+                        {
+                            float distDepot = Vector3.Distance(transform.position, clickedDepot.transform.position);
+                            if (distDepot <= 26f)
+                            {
+                                clickedDepot.TryCollectIntoPlayerBackpack();
+                            }
+                            else if (boundBase != null)
+                            {
+                                boundBase.ShowToast("Drone Deposundan çekmek için biraz daha yaklaş!", new Color(1.00f, 0.78f, 0.28f));
+                            }
+                            return;
+                        }
                         if (cur.TryGetComponent<MiningStation>(out var clickedMine))
                         {
                             if (!clickedMine.IsUnlocked)
@@ -798,17 +811,27 @@ namespace AstroCore.Characters
                                 }
                                 return;
                             }
-                            if (clickedMine.IsVeinDepleted)
-                            {
-                                if (boundBase != null)
-                                {
-                                    boundBase.PerformManualPickaxeHit(clickedMine, 1f);
-                                }
-                                return;
-                            }
                             float dist = Vector3.Distance(transform.position, clickedMine.transform.position);
                             if (dist <= 22f)
                             {
+                                // Otomatik kazıcı deposunda maden birikmişse tek sol tıkla tamamını çantaya al!
+                                if (clickedMine.HasAutomatedRig && clickedMine.StoredOre.ToDouble() >= 1d)
+                                {
+                                    if (boundBase != null)
+                                    {
+                                        double collected = boundBase.PerformManualPickaxeHit(clickedMine, 1f);
+                                        if (collected > 0d)
+                                        {
+                                            EmitPickaxeSparksAt(clickedMine.transform.TransformPoint(new Vector3(-0.18f, 0.92f, 0.16f)), clickedMine);
+                                        }
+                                    }
+                                    return;
+                                }
+                                if (clickedMine.IsVeinDepleted)
+                                {
+                                    boundBase?.PerformManualPickaxeHit(clickedMine, 1f);
+                                    return;
+                                }
                                 if (boundBase != null && boundBase.IsBackpackFull)
                                 {
                                     boundBase.PerformManualPickaxeHit(clickedMine, 1f);
@@ -824,7 +847,7 @@ namespace AstroCore.Characters
                             }
                             else if (boundBase != null)
                             {
-                                boundBase.ShowToast("Kazmak için madene biraz daha yaklaş!", new Color(1.00f, 0.78f, 0.28f));
+                                boundBase.ShowToast("Kazmak veya toplamak için madene biraz daha yaklaş!", new Color(1.00f, 0.78f, 0.28f));
                             }
                             return;
                         }
@@ -987,6 +1010,14 @@ namespace AstroCore.Characters
                         {
                             boundBase.ExitBaseThroughDoor();
                         }
+                        else if (crosshair.AimedDroneDepot != null)
+                        {
+                            double collectedDepot = crosshair.AimedDroneDepot.TryCollectIntoPlayerBackpack();
+                            if (collectedDepot >= 1d)
+                            {
+                                crosshair.TriggerHitConfirmPulse();
+                            }
+                        }
                         else if (crosshair.AimedMine != null)
                         {
                             if (!crosshair.AimedMine.IsUnlocked)
@@ -1001,6 +1032,16 @@ namespace AstroCore.Characters
                                 else
                                 {
                                     boundBase?.PerformManualPickaxeHit(crosshair.AimedMine, 1f);
+                                }
+                            }
+                            else if (crosshair.AimedMine.HasAutomatedRig && crosshair.AimedMine.StoredOre.ToDouble() >= 1d)
+                            {
+                                // Otomatik kazıcı deposundaki tüm birikmiş madeni tek sol tıkla anında çantaya al!
+                                double collectedAuto = boundBase != null ? boundBase.PerformManualPickaxeHit(crosshair.AimedMine, 1f) : 0d;
+                                if (collectedAuto >= 1d)
+                                {
+                                    crosshair.TriggerHitConfirmPulse();
+                                    EmitPickaxeSparksAt(crosshair.AimedHitPoint, crosshair.AimedMine);
                                 }
                             }
                             else if (crosshair.AimedMine.IsVeinDepleted || (boundBase != null && boundBase.IsBackpackFull))

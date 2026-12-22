@@ -32,6 +32,7 @@ namespace AstroCore.UI
         private float hitPulseTimer;
 
         public MiningStation AimedMine { get; private set; }
+        public DroneStorageDepot AimedDroneDepot { get; private set; }
         public Vector3 AimedHitPoint { get; private set; }
         public bool IsAimingBaseDoor { get; private set; }
         public bool IsAimingExitDoor { get; private set; }
@@ -97,6 +98,7 @@ namespace AstroCore.UI
         private void ClearAimState()
         {
             AimedMine = null;
+            AimedDroneDepot = null;
             IsAimingBaseDoor = false;
             IsAimingExitDoor = false;
             IsAimingGlassSilos = false;
@@ -145,6 +147,12 @@ namespace AstroCore.UI
                             AimedHitPoint = hits[i].point;
                             return;
                         }
+                        if (cur.TryGetComponent<DroneStorageDepot>(out var depot))
+                        {
+                            AimedDroneDepot = depot;
+                            AimedHitPoint = hits[i].point;
+                            return;
+                        }
                         if (cur.TryGetComponent<MiningStation>(out var mine))
                         {
                             AimedMine = mine;
@@ -168,7 +176,7 @@ namespace AstroCore.UI
             bool backpackFull = baseCtrl != null && baseCtrl.IsBackpackFull;
             bool hasCarriedOre = baseCtrl != null && baseCtrl.CarriedPlayerOre >= 0.5d;
 
-            bool hasInteractiveTarget = AimedMine != null || IsAimingBaseDoor || IsAimingExitDoor || IsAimingGlassSilos;
+            bool hasInteractiveTarget = AimedMine != null || AimedDroneDepot != null || IsAimingBaseDoor || IsAimingExitDoor || IsAimingGlassSilos;
             float baseScale = hasInteractiveTarget ? 1.34f : 1.0f;
             float pulseScale = baseScale + Mathf.Sin(hitPulseTimer * Mathf.PI) * 0.45f;
 
@@ -180,7 +188,28 @@ namespace AstroCore.UI
             Color targetCol = DotIdleColor;
             string prompt = null;
 
-            if (AimedMine != null)
+            if (AimedDroneDepot != null)
+            {
+                if (AimedDroneDepot.TotalStoredOre >= 1d)
+                {
+                    targetCol = backpackFull ? DotWarnColor : DotInteractColor;
+                    prompt = backpackFull
+                        ? $"ÇANTA DOLU ({baseCtrl.CarriedPlayerOre:0}/{baseCtrl.MaxPlayerCarryOre:0}) · Önce Üsse Boşalt!"
+                        : $"Drone Maden Deposu  [Sol Tık: +{AimedDroneDepot.TotalStoredOre:0} Cevher Çek · F: Drone Al]";
+                }
+                else if (!AimedDroneDepot.IsDroneTechUnlocked())
+                {
+                    AimedDroneDepot.GetProgressionCounts(out int unl, out int aut);
+                    targetCol = DotWarnColor;
+                    prompt = $"Drone Maden Deposu [KİLİTLİ]  ·  Maden {unl}/{DroneStorageDepot.RequiredUnlockedMines} · Kazıcı {aut}/{DroneStorageDepot.RequiredAutomatedMines} (F)";
+                }
+                else
+                {
+                    targetCol = DotMineColor;
+                    prompt = $"Drone Maden Deposu ({AimedDroneDepot.ActiveDroneCount}/{DroneStorageDepot.MaxMiningDrones})  [F: {AimedDroneDepot.NextDroneCost.ToShortString()} Cr Drone Al]";
+                }
+            }
+            else if (AimedMine != null)
             {
                 string resName = AimedMine.Resource != null ? AimedMine.Resource.displayName : "Maden";
                 if (!AimedMine.IsUnlocked)
@@ -204,10 +233,18 @@ namespace AstroCore.UI
                         prompt = $"{resName} [KİLİTLİ]  ·  Açmak için {AimedMine.UnlockCost.ToShortString()} Kredi Gerekli (F)";
                     }
                 }
+                else if (AimedMine.HasAutomatedRig && AimedMine.StoredOre.ToDouble() >= 1d)
+                {
+                    targetCol = backpackFull ? DotWarnColor : DotInteractColor;
+                    prompt = backpackFull
+                        ? $"ÇANTA DOLU ({baseCtrl.CarriedPlayerOre:0}/{baseCtrl.MaxPlayerCarryOre:0}) · Üsse Girip Silolara Boşalt!"
+                        : $"{resName}  [Sol Tık: +{AimedMine.StoredOre.ToShortString()} Depoyu Tek Tıkla Al · F: Yükselt]";
+                }
                 else if (AimedMine.IsVeinDepleted)
                 {
                     targetCol = DotWarnColor;
-                    prompt = $"{resName}  [DAMAR TÜKENDİ · {AimedMine.VeinRegenRemainingSeconds:0}s]";
+                    int recPct = Mathf.RoundToInt(AimedMine.VeinIntegrityRatio * 100f);
+                    prompt = $"{resName}  [Rezerv Kademeli Yenileniyor %{recPct} ↑]";
                 }
                 else if (backpackFull)
                 {
@@ -218,7 +255,8 @@ namespace AstroCore.UI
                 {
                     targetCol = DotMineColor;
                     int pct = Mathf.RoundToInt(AimedMine.VeinIntegrityRatio * 100f);
-                    prompt = $"{resName} (%{pct})  [Sol Tık: Kaz · F: Otomasyon]";
+                    string regenArrow = AimedMine.IsVeinRegenerating ? " ↑" : "";
+                    prompt = $"{resName} (%{pct}{regenArrow})  [Sol Tık: Kaz · F: Otomasyon]";
                 }
             }
             else if (IsAimingGlassSilos)

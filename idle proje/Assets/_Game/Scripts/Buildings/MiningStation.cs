@@ -55,6 +55,7 @@ namespace AstroCore.Buildings
         public bool HasAutomatedRig => hasAutomatedRig;
         public float VeinIntegrityRatio => veinDepletion != null ? veinDepletion.IntegrityRatio : 1f;
         public bool IsVeinDepleted => veinDepletion != null && veinDepletion.IsDepleted;
+        public bool IsVeinRegenerating => veinDepletion != null && veinDepletion.IsRegenerating;
         public float VeinRegenRemainingSeconds => veinDepletion != null ? veinDepletion.RegenerationRemainingSeconds : 0f;
         public BigNumber RigBuildCost
         {
@@ -317,6 +318,66 @@ namespace AstroCore.Buildings
                 storedOre = BigNumber.Min(cap, storedOre + added);
                 OnInventoryChanged?.Invoke(this);
             }
+        }
+
+        /// <summary>
+        /// Otomatik kazıcı deposunda biriken tüm cevheri (en fazla maxAmount kadar) tek seferde çeker.
+        /// </summary>
+        public double CollectStoredOreDirect(double maxAmount)
+        {
+            if (!isUnlocked || !hasAutomatedRig || storedOre <= BigNumber.Zero || maxAmount <= 0.01d)
+            {
+                return 0d;
+            }
+
+            double available = Math.Floor(storedOre.ToDouble());
+            if (available < 1d) return 0d;
+
+            double taken = Math.Min(available, Math.Floor(maxAmount));
+            if (taken < 1d) return 0d;
+
+            storedOre = BigNumber.Max(BigNumber.Zero, storedOre - new BigNumber(taken));
+            TriggerPulse();
+            OnInventoryChanged?.Invoke(this);
+            return taken;
+        }
+
+        /// <summary>
+        /// Kazıcı drone'un bu açık madenden doğrudan bir parti cevher hasat etmesini sağlar.
+        /// Önce otomatik kazıcı deposundan çeker, yetmezse damardan (rezerv uygunsa) hasat eder.
+        /// </summary>
+        public double HarvestForMiningDrone(double batchAmount)
+        {
+            if (!isUnlocked || batchAmount <= 0.01d) return 0d;
+
+            double harvested = 0d;
+            if (hasAutomatedRig && storedOre >= BigNumber.One)
+            {
+                harvested += CollectStoredOreDirect(batchAmount);
+            }
+
+            double remaining = batchAmount - harvested;
+            if (remaining >= 1d && (veinDepletion == null || !veinDepletion.IsDepleted))
+            {
+                double fromVein = remaining;
+                if (veinDepletion != null)
+                {
+                    float avail = veinDepletion.CurrentIntegrity;
+                    fromVein = Math.Min(fromVein, Math.Max(0d, Math.Floor(avail)));
+                    if (fromVein >= 1d)
+                    {
+                        veinDepletion.ConsumeAndGetYieldMultiplier((float)fromVein);
+                    }
+                }
+                if (fromVein >= 1d)
+                {
+                    harvested += fromVein;
+                    TriggerPulse();
+                    OnInventoryChanged?.Invoke(this);
+                }
+            }
+
+            return harvested;
         }
 
         /// <summary>

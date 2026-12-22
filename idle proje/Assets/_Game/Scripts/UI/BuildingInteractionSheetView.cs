@@ -50,6 +50,7 @@ namespace AstroCore.UI
         private RefineryStation refinery;
         private LaunchpadStation launchpad;
         private DroneHub droneHub;
+        private DroneStorageDepot droneDepot;
         private ColonyBaseController colonyBase;
         private IsometricCameraRig cameraRig;
 
@@ -234,9 +235,16 @@ namespace AstroCore.UI
                     }
                     else
                     {
-                        Component target = FirstPersonCrosshairUI.Instance != null && FirstPersonCrosshairUI.Instance.AimedMine != null
-                            ? (Component)FirstPersonCrosshairUI.Instance.AimedMine
-                            : FindNearestBuildingInProximity(heroTransform.position, out _);
+                        Component target = null;
+                        if (FirstPersonCrosshairUI.Instance != null)
+                        {
+                            if (FirstPersonCrosshairUI.Instance.AimedDroneDepot != null) target = FirstPersonCrosshairUI.Instance.AimedDroneDepot;
+                            else if (FirstPersonCrosshairUI.Instance.AimedMine != null) target = FirstPersonCrosshairUI.Instance.AimedMine;
+                        }
+                        if (target == null)
+                        {
+                            target = FindNearestBuildingInProximity(heroTransform.position, out _);
+                        }
                         if (target != null)
                         {
                             InspectBuilding(target, manualClick: true);
@@ -316,6 +324,12 @@ namespace AstroCore.UI
                 }
             }
 
+            if (droneDepot != null)
+            {
+                float d = PlanarDistance(heroPos, droneDepot.transform.position);
+                if (d <= 3.55f * StructureScale && d < bestDist) { bestDist = d; best = droneDepot; }
+            }
+
             if (launchpad != null)
             {
                 float d = PlanarDistance(heroPos, launchpad.transform.position);
@@ -329,6 +343,7 @@ namespace AstroCore.UI
         {
             if (c is ColonyBaseController) return 1.85f * StructureScale;
             if (c is DroneHub) return 2.15f * StructureScale;
+            if (c is DroneStorageDepot) return 3.55f * StructureScale;
             if (c is MiningStation) return 3.45f * StructureScale;
             return 3.65f * StructureScale;
         }
@@ -352,6 +367,7 @@ namespace AstroCore.UI
                     return cb.IsHeroInsideBase ? cb : null;
                 }
                 if (cur.TryGetComponent<MiningStation>(out var m)) return m;
+                if (cur.TryGetComponent<DroneStorageDepot>(out var dDepot)) return dDepot;
                 if (cur.TryGetComponent<RefineryStation>(out var r)) return r;
                 if (cur.TryGetComponent<LaunchpadStation>(out var l)) return l;
                 if (cur.TryGetComponent<DroneHub>(out var h)) return h;
@@ -447,6 +463,43 @@ namespace AstroCore.UI
                     SetSecondaryButton(
                         mine.IsOvercharged ? $">> 2X AKTİF ({mine.OverchargeRemainingSeconds:0}s)" : ">> 2X HIZLANDIR\n(10 Saniye)",
                         true);
+                }
+            }
+            else if (activeTarget is DroneStorageDepot depot)
+            {
+                SetBuyModeButtonsVisible(false);
+                if (titleText != null) titleText.text = $"DRONE MADEN DEPOSU  ·  {depot.ActiveDroneCount} / {DroneStorageDepot.MaxMiningDrones} DRONE";
+                if (!depot.IsDroneTechUnlocked())
+                {
+                    depot.GetProgressionCounts(out int unl, out int aut);
+                    if (statsText != null) statsText.text = $"Durum: <color=#FFB84D>İleri Aşama Kilitli</color>  |  Gereksinim: <color=#FFE066>Maden {unl}/{DroneStorageDepot.RequiredUnlockedMines} · Kazıcı {aut}/{DroneStorageDepot.RequiredAutomatedMines}</color>";
+                    if (milestoneLabel != null) milestoneLabel.text = "Kazıcı dronelar ileri aşamada açılır: önce 3 maden yatağı aç ve 2 otomatik kazıcı kur.";
+                    float prog = Mathf.Clamp01(((float)unl / DroneStorageDepot.RequiredUnlockedMines + (float)aut / DroneStorageDepot.RequiredAutomatedMines) * 0.5f);
+                    if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(prog, 1f);
+                }
+                else
+                {
+                    if (statsText != null) statsText.text = $"Depo: <color=#58F5FF>{depot.TotalStoredOre:0} / {depot.MaxStorageCapacity:0}</color>  |  Bakır:{depot.StoredCopperOre:0} · Demir:{depot.StoredIronOre:0} · Sülfür:{depot.StoredSulfurOre:0}";
+                    if (milestoneLabel != null) milestoneLabel.text = "Kazıcı dronelar açık madenleri kazıp bu depoya biriktirir; tek tıkla çantana çekip üste sat!";
+                    if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(depot.FillRatio, 1f);
+                }
+
+                if (depot.ActiveDroneCount >= DroneStorageDepot.MaxMiningDrones)
+                {
+                    SetPrimaryButton($"MAKSİMUM DRONE ({DroneStorageDepot.MaxMiningDrones}/{DroneStorageDepot.MaxMiningDrones})", false);
+                }
+                else
+                {
+                    SetPrimaryButton($"+ KAZICI DRONE AL\n{depot.NextDroneCost.ToShortString()} Kredi", depot.CanBuyMiningDrone());
+                }
+
+                if (depot.TotalStoredOre >= 1d)
+                {
+                    SetSecondaryButton($">> DEPOYU ÇANTAYA ÇEK\n(+{depot.TotalStoredOre:0} Cevher)", true);
+                }
+                else
+                {
+                    SetSecondaryButton(">> KAPAT", true);
                 }
             }
             else if (activeTarget is RefineryStation refSt)
@@ -549,6 +602,10 @@ namespace AstroCore.UI
                     upgraded = mine.HasAutomatedRig ? mine.TryUpgrade(buyMode) : mine.TryBuildAutomatedRig();
                 }
             }
+            else if (activeTarget is DroneStorageDepot depot)
+            {
+                upgraded = depot.TryBuyMiningDrone();
+            }
             else if (activeTarget is RefineryStation refSt)
             {
                 upgraded = refSt.TryUpgrade(buyMode);
@@ -608,6 +665,18 @@ namespace AstroCore.UI
                     RefreshCardUI();
                 }
             }
+            else if (activeTarget is DroneStorageDepot depot)
+            {
+                if (depot.TotalStoredOre >= 1d)
+                {
+                    depot.TryCollectIntoPlayerBackpack();
+                    RefreshCardUI();
+                }
+                else
+                {
+                    CloseManual();
+                }
+            }
             else if (activeTarget is RefineryStation refSt)
             {
                 refSt.ActivateOvercharge(10f);
@@ -663,6 +732,7 @@ namespace AstroCore.UI
             refinery = FindAnyObjectByType<RefineryStation>();
             launchpad = FindAnyObjectByType<LaunchpadStation>();
             droneHub = FindAnyObjectByType<DroneHub>();
+            droneDepot = FindAnyObjectByType<DroneStorageDepot>();
             colonyBase = FindAnyObjectByType<ColonyBaseController>();
             cameraRig = FindAnyObjectByType<IsometricCameraRig>();
         }

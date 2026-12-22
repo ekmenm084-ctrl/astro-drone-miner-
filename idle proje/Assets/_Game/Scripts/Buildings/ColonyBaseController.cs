@@ -556,33 +556,55 @@ namespace AstroCore.Buildings
                 return 0d;
             }
 
-            if (targetMine.IsVeinDepleted)
-            {
-                OnGameplayToast?.Invoke($"BU DAMAR TÜKENDİ ({targetMine.VeinRegenRemainingSeconds:0}s)! Kazandığın krediyle sıradaki madeni aç!", new Color(1.00f, 0.72f, 0.24f));
-                return 0d;
-            }
-
             if (IsBackpackFull)
             {
                 OnGameplayToast?.Invoke($"ÇANTA DOLU ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Daha fazla malzeme alamazsın — Üsse götürüp sat!", new Color(1.00f, 0.68f, 0.18f));
                 return 0d;
             }
 
+            bool isSulfur = (targetMine.Resource != null && targetMine.Resource.name.Contains("Sulfur")) || targetMine.name.Contains("Sulfur");
+            bool isIron = !isSulfur && ((targetMine.Resource != null && targetMine.Resource.name.Contains("Iron")) || targetMine.name.Contains("02") || targetMine.name.Contains("Iron"));
+            string resName = targetMine.Resource != null ? targetMine.Resource.displayName : (isSulfur ? "Sülfür Kristali" : (isIron ? "Demir Cevheri" : "Bakır Kristali"));
+
+            double room = Math.Max(0d, MaxPlayerCarryOre - CarriedPlayerOre);
+
+            // Otomatik Kazıcı kurulmuşsa ve deposunda en az 1 cevher birikmişse TEK SOL TIKLA tamamını çantaya al!
+            if (targetMine.HasAutomatedRig && targetMine.StoredOre.ToDouble() >= 1d)
+            {
+                double collected = targetMine.CollectStoredOreDirect(room);
+                if (collected >= 1d)
+                {
+                    if (isSulfur) carriedSulfurOre += collected;
+                    else if (isIron) carriedIronOre += collected;
+                    else carriedCopperOre += collected;
+
+                    totalManualHits++;
+                    if (IsBackpackFull)
+                    {
+                        OnGameplayToast?.Invoke($"+{collected:0} {resName} tek tıkla alındı — ÇANTA DOLU ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Üsse götürüp sat!", new Color(1.00f, 0.78f, 0.22f));
+                    }
+                    else
+                    {
+                        OnGameplayToast?.Invoke($"+{collected:0} {resName} kazıcı deposundan tek tıkla alındı ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})", new Color(0.26f, 1.00f, 0.68f));
+                    }
+                    OnPlayerHarvestedOre?.Invoke(targetMine, collected);
+                    OnBaseStateChanged?.Invoke();
+                    return collected;
+                }
+            }
+
+            if (targetMine.IsVeinDepleted)
+            {
+                int pctRec = Mathf.RoundToInt(targetMine.VeinIntegrityRatio * 100f);
+                OnGameplayToast?.Invoke($"DAMAR YENİLENİYOR (%{pctRec})! Kademeli doluyor — kazandığın krediyle sıradaki madeni aç!", new Color(1.00f, 0.72f, 0.24f));
+                return 0d;
+            }
+
             double rawYield = targetMine.ManualPickaxeHit(powerMultiplier);
             if (rawYield <= 0.01d) return 0d;
 
-            if (targetMine.HasAutomatedRig && targetMine.StoredOre > BigNumber.Zero)
-            {
-                BigNumber extra = targetMine.ExtractOre(new BigNumber(Math.Max(1d, rawYield)));
-                rawYield += extra.ToDouble();
-            }
-
-            double room = Math.Max(0d, MaxPlayerCarryOre - CarriedPlayerOre);
             double addedToPack = Math.Min(room, Math.Max(1d, Math.Round(rawYield)));
             if (addedToPack <= 0.01d) return 0d;
-
-            bool isSulfur = (targetMine.Resource != null && targetMine.Resource.name.Contains("Sulfur")) || targetMine.name.Contains("Sulfur");
-            bool isIron = !isSulfur && ((targetMine.Resource != null && targetMine.Resource.name.Contains("Iron")) || targetMine.name.Contains("02") || targetMine.name.Contains("Iron"));
 
             if (isSulfur) carriedSulfurOre += addedToPack;
             else if (isIron) carriedIronOre += addedToPack;
@@ -590,10 +612,9 @@ namespace AstroCore.Buildings
 
             totalManualHits++;
 
-            string resName = targetMine.Resource != null ? targetMine.Resource.displayName : (isSulfur ? "Sülfür Kristali" : (isIron ? "Demir Cevheri" : "Bakır Kristali"));
             if (targetMine.IsVeinDepleted)
             {
-                OnGameplayToast?.Invoke($"{resName} DAMARI BİTTİ! Cevherleri üste sat ve sıradaki madeni aç!", new Color(1.00f, 0.84f, 0.26f));
+                OnGameplayToast?.Invoke($"{resName} DAMARI BİTTİ! Rezerv kademeli yenilenecek — cevherleri üste sat ve sıradaki madeni aç!", new Color(1.00f, 0.84f, 0.26f));
             }
             else if (IsBackpackFull)
             {
@@ -608,6 +629,53 @@ namespace AstroCore.Buildings
             OnPlayerHarvestedOre?.Invoke(targetMine, addedToPack);
             OnBaseStateChanged?.Invoke();
             return addedToPack;
+        }
+
+        /// <summary>
+        /// Drone Maden Deposu gibi harici depolardan çantaya kapasite sınırına kadar tek tıkla cevher çeker.
+        /// </summary>
+        public double CollectFromExternalDepot(double availCopper, double availIron, double availSulfur, out double takenCopper, out double takenIron, out double takenSulfur)
+        {
+            takenCopper = 0d;
+            takenIron = 0d;
+            takenSulfur = 0d;
+
+            if (IsBackpackFull)
+            {
+                OnGameplayToast?.Invoke($"ÇANTA DOLU ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Önce üssün içindeki 4 Cam Siloya boşalt!", new Color(1.00f, 0.68f, 0.18f));
+                return 0d;
+            }
+
+            double room = Math.Floor(Math.Max(0d, MaxPlayerCarryOre - CarriedPlayerOre));
+            if (room < 1d) return 0d;
+
+            // Önce en değerli madenlerden başlayarak çek (Sülfür -> Demir -> Bakır)
+            takenSulfur = Math.Min(room, Math.Floor(Math.Max(0d, availSulfur)));
+            room -= takenSulfur;
+
+            takenIron = Math.Min(room, Math.Floor(Math.Max(0d, availIron)));
+            room -= takenIron;
+
+            takenCopper = Math.Min(room, Math.Floor(Math.Max(0d, availCopper)));
+            room -= takenCopper;
+
+            double totalTaken = takenCopper + takenIron + takenSulfur;
+            if (totalTaken < 1d) return 0d;
+
+            carriedCopperOre += takenCopper;
+            carriedIronOre += takenIron;
+            carriedSulfurOre += takenSulfur;
+
+            if (IsBackpackFull)
+            {
+                OnGameplayToast?.Invoke($"Drone Deposundan +{totalTaken:0} cevher çekildi — ÇANTA DOLU ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Üsse götürüp sat!", new Color(0.28f, 1.00f, 0.64f));
+            }
+            else
+            {
+                OnGameplayToast?.Invoke($"Drone Deposundan +{totalTaken:0} cevher tek tıkla çantaya alındı ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})", new Color(0.28f, 1.00f, 0.64f));
+            }
+            OnBaseStateChanged?.Invoke();
+            return totalTaken;
         }
 
         public int DepositAllCarriedOreNow()

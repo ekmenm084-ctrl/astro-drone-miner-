@@ -44,6 +44,7 @@ namespace AstroCore.Characters
         private Transform lastChild;
         private Buildings.MiningStation[] sceneMines;
         private Buildings.LaunchpadStation sceneLaunchpad;
+        private Buildings.DroneStorageDepot sceneDroneDepot;
         private SphericalSurfaceObstacle[] sceneSurfaceObstacles;
         private Vector3 previousTangentForward = Vector3.back;
         private float previousSpeed;
@@ -307,6 +308,10 @@ namespace AstroCore.Characters
             {
                 sceneLaunchpad = FindAnyObjectByType<Buildings.LaunchpadStation>();
             }
+            if (sceneDroneDepot == null)
+            {
+                sceneDroneDepot = FindAnyObjectByType<Buildings.DroneStorageDepot>();
+            }
             if (sceneSurfaceObstacles == null || sceneSurfaceObstacles.Length == 0)
             {
                 sceneSurfaceObstacles = FindObjectsByType<SphericalSurfaceObstacle>();
@@ -360,10 +365,14 @@ namespace AstroCore.Characters
                 candidate.z = xz.y;
             }
 
-            // 2. Kargo Roketi Rampası (3D küresel teğet itme)
+            // 2. Kargo Roketi Rampası ve Drone Maden Deposu (3D küresel teğet itme)
             if (sceneLaunchpad != null)
             {
                 candidate = PushOutSphericalObstacle(candidate, sceneLaunchpad.transform.position, 1.95f * StructureScale + heroRadius);
+            }
+            if (sceneDroneDepot != null)
+            {
+                candidate = PushOutSphericalObstacle(candidate, sceneDroneDepot.transform.position, 1.65f * StructureScale + heroRadius);
             }
 
             // 3. Küre üzerindeki tüm maden istasyonları
