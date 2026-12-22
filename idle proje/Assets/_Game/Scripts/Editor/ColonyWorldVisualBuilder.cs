@@ -360,7 +360,7 @@ namespace AstroCore.EditorTools
                 mSo.FindProperty("config").objectReferenceValue = miningCfg;
                 mSo.FindProperty("resourceDefinition").objectReferenceValue = res;
                 mSo.FindProperty("level").intValue = 1;
-                mSo.FindProperty("isUnlocked").boolValue = true;
+                mSo.FindProperty("isUnlocked").boolValue = false;
                 mSo.FindProperty("droneHoverPoint").objectReferenceValue = mineGo.transform.Find("DroneHoverPoint");
                 mSo.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(newMine);
@@ -368,14 +368,80 @@ namespace AstroCore.EditorTools
                 allActiveMines.Add(newMine);
             }
 
+            // 2b. KADEMELİ VE SIRALI MADEN AÇILIM ZİNCİRİ (Yalnızca 1. Bakır Damarı açık başlar!)
+            // 1. Bakır (120 rezerv x 3 Kr = 360 Kr) -> 2. Demir kilidini açmak 300 Kredi (tam ilk madenden kazanılır!)
+            // Kalan tüm madenler üsse yakınlık sırasına göre kademeli kilit maliyetleriyle zincirlenir!
+            var orderedMines = new List<MiningStation>(allActiveMines.Count);
+            MiningStation starter01 = allActiveMines.Find(x => x != null && x.name == "MiningStation_01_Copper");
+            MiningStation second02 = allActiveMines.Find(x => x != null && x.name == "MiningStation_02_Iron");
+            if (starter01 != null) orderedMines.Add(starter01);
+            if (second02 != null) orderedMines.Add(second02);
+
+            var remainingMines = new List<MiningStation>();
+            foreach (MiningStation ms in allActiveMines)
+            {
+                if (ms == null || ms == starter01 || ms == second02) continue;
+                remainingMines.Add(ms);
+            }
+            remainingMines.Sort((a, b) =>
+                Vector3.Distance(a.transform.position, BaseWorldOrigin)
+                    .CompareTo(Vector3.Distance(b.transform.position, BaseWorldOrigin)));
+            orderedMines.AddRange(remainingMines);
+
+            for (int k = 0; k < orderedMines.Count; k++)
+            {
+                MiningStation ms = orderedMines[k];
+                bool startUnlocked = (k == 0);
+                double unlockCost = k switch
+                {
+                    0 => 0d,
+                    1 => 300d,
+                    2 => 650d,
+                    3 => 1150d,
+                    4 => 1850d,
+                    _ => System.Math.Round(1850d * System.Math.Pow(1.38d, k - 4) / 50d) * 50d
+                };
+                double rigBuildCost = k switch
+                {
+                    0 => 500d,
+                    1 => 950d,
+                    _ => System.Math.Round(1200d * System.Math.Pow(1.32d, k - 2) / 50d) * 50d
+                };
+                float veinIntegrity = k == 0 ? 120f : (140f + (k - 1) * 15f);
+                MiningStation prereq = k > 0 ? orderedMines[k - 1] : null;
+                GameObject lockBarrier = ms.transform.Find("LockedBarrierVisual")?.gameObject;
+
+                ms.ConfigureProgression(k, startUnlocked, unlockCost, prereq, lockBarrier);
+
+                var dep = ms.GetComponent<Mining.OreVeinDepletion>();
+                if (dep == null) dep = ms.gameObject.AddComponent<Mining.OreVeinDepletion>();
+                dep.ConfigureDepletion(veinIntegrity, regenDelay: 24f);
+                var depSo = new SerializedObject(dep);
+                depSo.FindProperty("maxIntegrity").floatValue = veinIntegrity;
+                depSo.FindProperty("regenerationDelaySeconds").floatValue = 24f;
+                depSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(dep);
+
+                var mSo = new SerializedObject(ms);
+                mSo.FindProperty("isUnlocked").boolValue = startUnlocked;
+                mSo.FindProperty("mineOrderIndex").intValue = k;
+                mSo.FindProperty("unlockCostCredits").doubleValue = unlockCost;
+                mSo.FindProperty("prerequisiteMine").objectReferenceValue = prereq;
+                mSo.FindProperty("lockedBarrierVisualRoot").objectReferenceValue = lockBarrier;
+                mSo.FindProperty("rigBuildCostCredits").doubleValue = rigBuildCost;
+                mSo.FindProperty("veinDepletion").objectReferenceValue = dep;
+                mSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(ms);
+            }
+
             if (hub != null)
             {
                 var hSo = new SerializedObject(hub);
                 SerializedProperty listProp = hSo.FindProperty("miningStations");
-                listProp.arraySize = allActiveMines.Count;
-                for (int i = 0; i < allActiveMines.Count; i++)
+                listProp.arraySize = orderedMines.Count;
+                for (int i = 0; i < orderedMines.Count; i++)
                 {
-                    listProp.GetArrayElementAtIndex(i).objectReferenceValue = allActiveMines[i];
+                    listProp.GetArrayElementAtIndex(i).objectReferenceValue = orderedMines[i];
                 }
                 hSo.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(hub);
@@ -1440,8 +1506,21 @@ namespace AstroCore.EditorTools
             MeshPart("BeaconPole", meshes["BevelBox_Flat"], rigRoot.transform, new Vector3(0.36f, 1.38f, 0.34f), Vector3.zero, new Vector3(0.09f, 0.62f, 0.09f), m["SlateNavy"]);
             GameObject beaconGlow = Prim("BeaconGlow", PrimitiveType.Sphere, rigRoot.transform, new Vector3(0.36f, 1.72f, 0.34f), Vector3.zero, new Vector3(0.22f, 0.22f, 0.22f), crystalMat);
 
+            // 4. Kilitli Maden Enerji Bariyeri (Kilidi açılana kadar madenin kazılamayacağını 3D olarak gösterir!)
+            var lockBarrierRoot = new GameObject("LockedBarrierVisual");
+            lockBarrierRoot.transform.SetParent(mine.transform, false);
+            lockBarrierRoot.transform.localPosition = Vector3.zero;
+            Material lockGlassMat = m.TryGetValue("ForcefieldGate", out Material fgMat) ? fgMat : m["SiloGlass"];
+            Material lockWarnMat = m.TryGetValue("GlowOrange", out Material goMat) ? goMat : m["GlowGold"];
+            Prim("LockBaseRing", PrimitiveType.Cylinder, lockBarrierRoot.transform, new Vector3(0f, 0.17f, 0f), Vector3.zero, new Vector3(3.15f, 0.06f, 3.15f), lockWarnMat);
+            Prim("LockEnergyDome", PrimitiveType.Sphere, lockBarrierRoot.transform, new Vector3(0f, 0.85f, 0f), Vector3.zero, new Vector3(2.95f, 2.25f, 2.95f), lockGlassMat);
+            MeshPart("LockPylon_A", meshes["BevelBox_Flat"], lockBarrierRoot.transform, new Vector3( 1.35f, 0.72f,  0.00f), Vector3.zero, new Vector3(0.14f, 1.15f, 0.14f), lockWarnMat);
+            MeshPart("LockPylon_B", meshes["BevelBox_Flat"], lockBarrierRoot.transform, new Vector3(-1.35f, 0.72f,  0.00f), Vector3.zero, new Vector3(0.14f, 1.15f, 0.14f), lockWarnMat);
+            MeshPart("LockPylon_C", meshes["BevelBox_Flat"], lockBarrierRoot.transform, new Vector3( 0.00f, 0.72f,  1.35f), Vector3.zero, new Vector3(0.14f, 1.15f, 0.14f), lockWarnMat);
+            MeshPart("LockPylon_D", meshes["BevelBox_Flat"], lockBarrierRoot.transform, new Vector3( 0.00f, 0.72f, -1.35f), Vector3.zero, new Vector3(0.14f, 1.15f, 0.14f), lockWarnMat);
+
             // Başlangıçta hazır otomatik kazıcı kapalıdır; oyuncu yapı olarak kurduğunda açılır ve dönmeye başlar!
-            double rigBuildCost = oreVariant == 0 ? 100d : (oreVariant == 1 ? 180d : 280d);
+            double rigBuildCost = oreVariant == 0 ? 500d : (oreVariant == 1 ? 950d : 1200d);
             rigRoot.SetActive(false);
             mine.ConfigureVisualAnimators(drillHead.transform, drillArm.transform, beaconGlow.transform, rigRoot, startAutomated: false, buildCost: rigBuildCost);
 

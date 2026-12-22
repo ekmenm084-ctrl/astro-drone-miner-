@@ -56,9 +56,13 @@ MonoBehaviour:
   resourceDefinition: {fileID: 0}
   level: 1
   isUnlocked: 1
+  mineOrderIndex: 0
+  unlockCostCredits: 0
+  prerequisiteMine: {fileID: 0}
+  lockedBarrierVisualRoot: {fileID: 0}
   veinDepletion: {fileID: 0}
   hasAutomatedRig: 0
-  rigBuildCostCredits: 100
+  rigBuildCostCredits: 500
   automatedRigVisualRoot: {fileID: 0}
   droneHoverPoint: {fileID: 0}
   drillHeadTransform: {fileID: 0}

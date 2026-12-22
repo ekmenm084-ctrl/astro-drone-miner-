@@ -15,9 +15,9 @@ MonoBehaviour:
   buildingId: mining_station
   displayName: Maden Kuyusu
   buildingType: 0
-  baseRatePerSecond: 2.5
-  rateGrowthPerLevel: 1.12
+  baseRatePerSecond: 0.55
+  rateGrowthPerLevel: 1.1
   baseCapacity: 25
   capacityGrowthPerLevel: 1.1
-  baseUpgradeCost: 25
-  costGrowthRate: 1.15
+  baseUpgradeCost: 160
+  costGrowthRate: 1.24

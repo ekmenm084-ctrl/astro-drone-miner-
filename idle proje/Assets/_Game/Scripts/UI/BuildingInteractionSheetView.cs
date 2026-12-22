@@ -400,13 +400,37 @@ namespace AstroCore.UI
             else if (activeTarget is MiningStation mine)
             {
                 string resName = mine.Resource != null ? mine.Resource.displayName : "Kristal Madeni";
-                if (!mine.HasAutomatedRig)
+                if (!mine.IsUnlocked)
                 {
+                    if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()} - KİLİTLİ DAMAR";
+                    if (!mine.IsPrerequisiteMet)
+                    {
+                        string prevName = mine.PrerequisiteMine != null && mine.PrerequisiteMine.Resource != null
+                            ? mine.PrerequisiteMine.Resource.displayName
+                            : "Önceki Damar";
+                        if (statsText != null) statsText.text = $"Durum: <color=#FF6B57>Kilitli</color>  |  Gereksinim: <color=#FFB84D>Önce {prevName} Açılmalı</color>";
+                        if (milestoneLabel != null) milestoneLabel.text = $"Önce {prevName} yatağını açıp işlemen gerekiyor.";
+                    }
+                    else
+                    {
+                        if (statsText != null) statsText.text = $"Durum: <color=#FF6B57>Kilitli (Kazılamaz)</color>  |  Açma Maliyeti: <color=#FFE066>{mine.UnlockCost.ToShortString()} Kredi</color>";
+                        if (milestoneLabel != null) milestoneLabel.text = "Bu maden yatağını kazabilmek için açık olan madenden kazandığın krediyi ödeyerek kilidi aç.";
+                    }
+                    if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(0f, 1f);
+
+                    SetPrimaryButton($"MADEN YATAĞINI AÇ\n{mine.UnlockCost.ToShortString()} Kredi", mine.CanUnlockWithCredits());
+                    SetSecondaryButton(">> KAPAT", true);
+                }
+                else if (!mine.HasAutomatedRig)
+                {
+                    int pct = Mathf.RoundToInt(mine.VeinIntegrityRatio * 100f);
                     if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()} - HAM DAMAR";
-                    if (statsText != null) statsText.text = "Durum: <color=#D9A754>Elle Kazım (Kazma ile Vur)</color>  |  Otomasyon: <color=#8A99AA>Kurulmadı</color>";
+                    if (statsText != null) statsText.text = mine.IsVeinDepleted
+                        ? $"Durum: <color=#FF6B57>Damar Tükendi ({mine.VeinRegenRemainingSeconds:0}s)</color>  |  Otomasyon: <color=#8A99AA>Kurulmadı</color>"
+                        : $"Damar Rezervi: <color=#58F5FF>%{pct}</color>  |  Otomasyon: <color=#8A99AA>Kurulmadı</color>";
 
                     if (milestoneLabel != null) milestoneLabel.text = "Otomatik Kazıcı kurulduğunda bu maden kendi kendine üretim yapmaya başlar.";
-                    if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(0f, 1f);
+                    if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(mine.VeinIntegrityRatio, 1f);
 
                     SetPrimaryButton($"+ OTOMATİK KAZICI KUR\n{mine.RigBuildCost.ToShortString()} Kredi", mine.CanAffordAutomatedRig());
                     bool inFps = cameraRig != null && cameraRig.IsFirstPerson;
@@ -511,7 +535,19 @@ namespace AstroCore.UI
             }
             else if (activeTarget is MiningStation mine)
             {
-                upgraded = mine.HasAutomatedRig ? mine.TryUpgrade(buyMode) : mine.TryBuildAutomatedRig();
+                if (!mine.IsUnlocked)
+                {
+                    upgraded = mine.TryUnlockWithCredits();
+                    if (upgraded && ColonyBaseController.Instance != null)
+                    {
+                        string resName = mine.Resource != null ? mine.Resource.displayName : "Yeni Maden";
+                        ColonyBaseController.Instance.ShowToast($"YENİ MADEN YATAĞI AÇILDI: {resName}! Artık kazabilirsin!", new Color(0.26f, 1.00f, 0.62f));
+                    }
+                }
+                else
+                {
+                    upgraded = mine.HasAutomatedRig ? mine.TryUpgrade(buyMode) : mine.TryBuildAutomatedRig();
+                }
             }
             else if (activeTarget is RefineryStation refSt)
             {
@@ -554,7 +590,11 @@ namespace AstroCore.UI
             }
             else if (activeTarget is MiningStation mine)
             {
-                if (!mine.HasAutomatedRig)
+                if (!mine.IsUnlocked)
+                {
+                    CloseManual();
+                }
+                else if (!mine.HasAutomatedRig)
                 {
                     if (cameraRig != null && !cameraRig.IsFirstPerson)
                     {

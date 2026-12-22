@@ -16,8 +16,8 @@ namespace AstroCore.Mining
     public sealed class OreVeinDepletion : MonoBehaviour
     {
         [Header("Damar Dayanıklılığı ve Yenilenme")]
-        [SerializeField, Min(10f)] private float maxIntegrity = 100f;
-        [SerializeField, Min(1f)] private float regenerationDelaySeconds = 4f;
+        [SerializeField, Min(10f)] private float maxIntegrity = 120f;
+        [SerializeField, Min(1f)] private float regenerationDelaySeconds = 24f;
 
         [Header("Aşama Modelleri (Opsiyonel / Placeholder Uyumlu)")]
         [SerializeField] private GameObject fullVisual;
@@ -34,8 +34,27 @@ namespace AstroCore.Mining
         private Vector3 baseLocalScale = Vector3.one;
         private float punchTimer;
 
+        public float MaxIntegrity => maxIntegrity;
+        public float CurrentIntegrity => currentIntegrity;
         public float IntegrityRatio => maxIntegrity > 0f ? Mathf.Clamp01(currentIntegrity / maxIntegrity) : 0f;
         public bool IsDepleted => currentIntegrity <= 0.001f;
+        public float RegenerationRemainingSeconds => IsDepleted ? Mathf.Max(0f, regenerationDelaySeconds - regenTimer) : 0f;
+
+        public void ConfigureDepletion(float integrity, float regenDelay = 24f)
+        {
+            maxIntegrity = Mathf.Max(10f, integrity);
+            regenerationDelaySeconds = Mathf.Max(2f, regenDelay);
+            currentIntegrity = maxIntegrity;
+            regenTimer = 0f;
+            RefreshVisualStage();
+        }
+
+        public void ResetFullIntegrity()
+        {
+            currentIntegrity = maxIntegrity;
+            regenTimer = 0f;
+            RefreshVisualStage();
+        }
 
         public VeinDepletionStage CurrentStage
         {

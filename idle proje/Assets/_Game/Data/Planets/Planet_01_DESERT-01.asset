@@ -20,7 +20,7 @@ MonoBehaviour:
   groundTint: {r: 0.87, g: 0.47, b: 0.27, a: 1}
   accentTint: {r: 0.1, g: 0.9, b: 1, a: 1}
   incomeMultiplier: 1
-  completionTargetOre: 120
+  completionTargetOre: 1800
   nativeResources:
   - {fileID: 11400000, guid: 3fad3764602b8654eb4e0847287a968f, type: 2}
   - {fileID: 11400000, guid: 6ac81959d86e7d849b816f2378235fa4, type: 2}

@@ -788,8 +788,24 @@ namespace AstroCore.Characters
                             else if (boundBase.StoredBaseOre >= 0.5d) boundBase.SellAndProcessStoredSiloOre();
                             return;
                         }
-                        if (cur.TryGetComponent<MiningStation>(out var clickedMine) && clickedMine.IsUnlocked)
+                        if (cur.TryGetComponent<MiningStation>(out var clickedMine))
                         {
+                            if (!clickedMine.IsUnlocked)
+                            {
+                                if (boundBase != null)
+                                {
+                                    boundBase.PerformManualPickaxeHit(clickedMine, 1f);
+                                }
+                                return;
+                            }
+                            if (clickedMine.IsVeinDepleted)
+                            {
+                                if (boundBase != null)
+                                {
+                                    boundBase.PerformManualPickaxeHit(clickedMine, 1f);
+                                }
+                                return;
+                            }
                             float dist = Vector3.Distance(transform.position, clickedMine.transform.position);
                             if (dist <= 22f)
                             {
@@ -973,9 +989,23 @@ namespace AstroCore.Characters
                         }
                         else if (crosshair.AimedMine != null)
                         {
-                            if (boundBase != null && boundBase.IsBackpackFull)
+                            if (!crosshair.AimedMine.IsUnlocked)
                             {
-                                boundBase.PerformManualPickaxeHit(crosshair.AimedMine, 1f);
+                                if (crosshair.AimedMine.CanUnlockWithCredits() && crosshair.AimedMine.TryUnlockWithCredits())
+                                {
+                                    crosshair.TriggerHitConfirmPulse();
+                                    SaveSystem.SaveManager.Instance?.SaveNow();
+                                    string rName = crosshair.AimedMine.Resource != null ? crosshair.AimedMine.Resource.displayName : "Yeni Maden";
+                                    boundBase?.ShowToast($"YENİ MADEN YATAĞI AÇILDI: {rName}! Artık kazabilirsin!", new Color(0.26f, 1.00f, 0.62f));
+                                }
+                                else
+                                {
+                                    boundBase?.PerformManualPickaxeHit(crosshair.AimedMine, 1f);
+                                }
+                            }
+                            else if (crosshair.AimedMine.IsVeinDepleted || (boundBase != null && boundBase.IsBackpackFull))
+                            {
+                                boundBase?.PerformManualPickaxeHit(crosshair.AimedMine, 1f);
                             }
                             else
                             {
@@ -992,7 +1022,7 @@ namespace AstroCore.Characters
                         TriggerFirstPersonSwingNow();
                     }
                 }
-                else if (mouse.leftButton.isPressed && crosshair != null && crosshair.AimedMine != null && fpSwingCooldown <= 0f)
+                else if (mouse.leftButton.isPressed && crosshair != null && crosshair.AimedMine != null && crosshair.AimedMine.IsUnlocked && !crosshair.AimedMine.IsVeinDepleted && fpSwingCooldown <= 0f)
                 {
                     if (boundBase == null || !boundBase.IsBackpackFull)
                     {

@@ -26,7 +26,7 @@ namespace AstroCore.SaveSystem
     [Serializable]
     public sealed class GameSaveData
     {
-        public int saveVersion = 3;
+        public int saveVersion = 4;
         public long lastSaveUtcTicks;
 
         // Ekonomi
@@ -49,6 +49,7 @@ namespace AstroCore.SaveSystem
         public int refineryLevel = 1;
         public int launchpadLevel = 1;
         public List<string> automatedMineNames = new List<string>();
+        public List<string> unlockedMineNames = new List<string>();
 
         // Gezegen İlerlemesi ve Seçili 3D Karakter
         public string activePlanetId = "DESERT-01";
@@ -70,7 +71,7 @@ namespace AstroCore.SaveSystem
     {
         public static SaveManager Instance { get; private set; }
 
-        private const int CurrentSaveVersion = 3;
+        private const int CurrentSaveVersion = 4;
         private const string SaveFileName = "astrocore_save.json";
         private const float AutoSaveIntervalSeconds = 20f;
 
@@ -322,6 +323,8 @@ namespace AstroCore.SaveSystem
             {
                 if (mines[i] != null)
                 {
+                    bool isStarter = mines[i].MineOrderIndex == 0 || mines[i].name == "MiningStation_01_Copper";
+                    mines[i].SetUnlockedForRestore(isStarter);
                     mines[i].SetAutomatedRigForRestore(false);
                     mines[i].SetLevel(1);
                 }
@@ -331,9 +334,14 @@ namespace AstroCore.SaveSystem
         private static void CaptureBuildingLevels(GameSaveData data)
         {
             data.automatedMineNames.Clear();
+            data.unlockedMineNames.Clear();
             MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
             for (int i = 0; i < mines.Length; i++)
             {
+                if (mines[i].IsUnlocked)
+                {
+                    data.unlockedMineNames.Add(mines[i].name);
+                }
                 if (mines[i].HasAutomatedRig)
                 {
                     data.automatedMineNames.Add(mines[i].name);
@@ -355,10 +363,14 @@ namespace AstroCore.SaveSystem
         private static void RestoreBuildingLevels(GameSaveData data)
         {
             var autoSet = new HashSet<string>(data.automatedMineNames ?? new List<string>());
+            var unlockSet = new HashSet<string>(data.unlockedMineNames ?? new List<string>());
             MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
             for (int i = 0; i < mines.Length; i++)
             {
-                mines[i].SetAutomatedRigForRestore(autoSet.Contains(mines[i].name));
+                bool isStarter = mines[i].MineOrderIndex == 0 || mines[i].name == "MiningStation_01_Copper";
+                bool unlocked = isStarter || unlockSet.Contains(mines[i].name);
+                mines[i].SetUnlockedForRestore(unlocked);
+                mines[i].SetAutomatedRigForRestore(unlocked && autoSet.Contains(mines[i].name));
 
                 if (mines[i].name.Contains("02") || mines[i].transform.position.x > 0f)
                     mines[i].SetLevel(Mathf.Max(1, data.mine02Level));

@@ -157,11 +157,14 @@ namespace AstroCore.UI
             }
 
             int automatedMines = 0;
+            int unlockedMines = 0;
             if (cachedMines != null)
             {
                 for (int i = 0; i < cachedMines.Length; i++)
                 {
-                    if (cachedMines[i] != null && cachedMines[i].HasAutomatedRig) automatedMines++;
+                    if (cachedMines[i] == null) continue;
+                    if (cachedMines[i].IsUnlocked) unlockedMines++;
+                    if (cachedMines[i].HasAutomatedRig) automatedMines++;
                 }
             }
 
@@ -174,30 +177,42 @@ namespace AstroCore.UI
 
             if (automatedMines > 0)
             {
-                CurrentStageStep = 5;
+                CurrentStageStep = 6;
                 if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 TAMAMLANDI · OTOMASYON BAŞLADI";
                 if (objectiveText != null)
                 {
-                    objectiveText.text = $"Aktif Otomatik Kazıcı: {automatedMines} · Yeni damarlar keşfet!";
+                    objectiveText.text = $"Açık Damar: {unlockedMines}/{cachedMines?.Length ?? 24} · Otomatik Kazıcı: {automatedMines}";
                     objectiveText.color = StepDoneCol;
+                }
+            }
+            else if (unlockedMines >= 2)
+            {
+                CurrentStageStep = 5;
+                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (5/5) · İLK OTOMATİK KAZICI";
+                if (objectiveText != null)
+                {
+                    objectiveText.text = credits >= 500d
+                        ? "500 Kredi hazır! Bakır madenine gidip Otomatik Kazıcı kur [F]"
+                        : $"İlk Otomatik Kazıcı için 500 Kredi biriktir ({credits:0}/500)";
+                    objectiveText.color = credits >= 500d ? StepDoneCol : StepActiveCol;
                 }
             }
             else if (soldCredits >= 10d)
             {
                 CurrentStageStep = 4;
-                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (4/4) · İLK OTOMASYON";
+                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (4/5) · YENİ MADEN YATAĞI AÇ";
                 if (objectiveText != null)
                 {
-                    objectiveText.text = credits >= 100d
-                        ? "100 Kredi hazır! Bir madene yaklaşıp Otomatik Kazıcı kur"
-                        : $"İlk Otomatik Kazıcı için 100 Kredi topla ({credits:0}/100)";
-                    objectiveText.color = credits >= 100d ? StepDoneCol : StepActiveCol;
+                    objectiveText.text = credits >= 300d
+                        ? "300 Kredi hazır! Kilitli Demir madenine git ve kilidi aç [Sol Tık / F]"
+                        : $"Demir yatağını açmak için Bakır satıp 300 Kredi topla ({credits:0}/300)";
+                    objectiveText.color = credits >= 300d ? StepDoneCol : StepActiveCol;
                 }
             }
             else if (isFull || deposited >= 5d)
             {
                 CurrentStageStep = 3;
-                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (3/4) · ÜSSE GÖTÜR & SAT";
+                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (3/5) · ÜSSE GÖTÜR & SAT";
                 if (objectiveText != null)
                 {
                     bool inside = boundBase != null && boundBase.IsHeroInsideBase;
@@ -220,20 +235,20 @@ namespace AstroCore.UI
             else if (hits > 0)
             {
                 CurrentStageStep = 2;
-                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (2/4) · SIRT ÇANTANI DOLDUR";
+                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (2/5) · SIRT ÇANTANI DOLDUR";
                 if (objectiveText != null)
                 {
-                    objectiveText.text = $"Ham damarları kazarak sırt çantanı doldur ({carried:0}/{maxCarry:0})";
+                    objectiveText.text = $"İlk Bakır damarını kazarak sırt çantanı doldur ({carried:0}/{maxCarry:0})";
                     objectiveText.color = StepActiveCol;
                 }
             }
             else
             {
                 CurrentStageStep = 1;
-                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (1/4) · MANUEL KEŞİF & İLK KAZI";
+                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (1/5) · İLK BAKIR DAMARI";
                 if (objectiveText != null)
                 {
-                    objectiveText.text = "Bakır veya Demir damarına bakıp Sol Tık ile kazmayla vur";
+                    objectiveText.text = "Açık olan Bakır damarına bakıp Sol Tık ile kazmaya başla";
                     objectiveText.color = StepActiveCol;
                 }
             }

@@ -19,8 +19,8 @@ MonoBehaviour:
   palette: {fileID: 11400000, guid: ab026a1784e2f504fb51953b68119c0b, type: 2}
   groundTint: {r: 0.2, g: 0.18, b: 0.38, a: 1}
   accentTint: {r: 0.95, g: 0.25, b: 0.85, a: 1}
-  incomeMultiplier: 14
-  completionTargetOre: 6500
+  incomeMultiplier: 9.5
+  completionTargetOre: 65000
   nativeResources:
   - {fileID: 11400000, guid: 3fad3764602b8654eb4e0847287a968f, type: 2}
   - {fileID: 11400000, guid: 6ac81959d86e7d849b816f2378235fa4, type: 2}

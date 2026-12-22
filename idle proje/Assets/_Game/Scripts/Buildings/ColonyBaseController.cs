@@ -107,12 +107,16 @@ namespace AstroCore.Buildings
         public double MaxPlayerCarryOre => 40d + (siloStorageLevel - 1) * 20d;
         public bool IsBackpackFull => CarriedPlayerOre >= MaxPlayerCarryOre - 0.01d;
         public float BackpackFillRatio => Mathf.Clamp01((float)(CarriedPlayerOre / Math.Max(1d, MaxPlayerCarryOre)));
+        public const double CopperCreditValue = 3d;
+        public const double IronCreditValue = 6d;
+        public const double SulfurCreditValue = 11d;
+
         public double StoredCopperOre => storedCopperOre;
         public double StoredIronOre => storedIronOre;
         public double StoredSulfurOre => storedSulfurOre;
         public double StoredBaseOre => storedCopperOre + storedIronOre + storedSulfurOre;
-        public double EstimatedBackpackSellCredits => Math.Round(carriedCopperOre * 8d + carriedIronOre * 13d + carriedSulfurOre * 20d);
-        public double EstimatedSiloSellCredits => Math.Round(storedCopperOre * 8d + storedIronOre * 13d + storedSulfurOre * 20d);
+        public double EstimatedBackpackSellCredits => Math.Round(carriedCopperOre * CopperCreditValue + carriedIronOre * IronCreditValue + carriedSulfurOre * SulfurCreditValue);
+        public double EstimatedSiloSellCredits => Math.Round(storedCopperOre * CopperCreditValue + storedIronOre * IronCreditValue + storedSulfurOre * SulfurCreditValue);
         public double TotalPlayerDepositedOre => totalPlayerDepositedOre;
         public double TotalPlayerSoldCredits => totalPlayerSoldCredits;
         public int TotalManualHits => totalManualHits;
@@ -534,7 +538,29 @@ namespace AstroCore.Buildings
         /// </summary>
         public double PerformManualPickaxeHit(MiningStation targetMine, float powerMultiplier = 1f)
         {
-            if (targetMine == null || !targetMine.IsUnlocked) return 0d;
+            if (targetMine == null) return 0d;
+
+            if (!targetMine.IsUnlocked)
+            {
+                if (!targetMine.IsPrerequisiteMet)
+                {
+                    string prevName = targetMine.PrerequisiteMine != null && targetMine.PrerequisiteMine.Resource != null
+                        ? targetMine.PrerequisiteMine.Resource.displayName
+                        : "önceki damarı";
+                    OnGameplayToast?.Invoke($"KİLİTLİ DAMAR! Önce {prevName} yatağını açmalısın!", new Color(1.00f, 0.48f, 0.24f));
+                }
+                else
+                {
+                    OnGameplayToast?.Invoke($"KİLİTLİ DAMAR! Açmak için {targetMine.UnlockCost.ToShortString()} Kredi gerekiyor ([F] / Tıkla)!", new Color(1.00f, 0.62f, 0.22f));
+                }
+                return 0d;
+            }
+
+            if (targetMine.IsVeinDepleted)
+            {
+                OnGameplayToast?.Invoke($"BU DAMAR TÜKENDİ ({targetMine.VeinRegenRemainingSeconds:0}s)! Kazandığın krediyle sıradaki madeni aç!", new Color(1.00f, 0.72f, 0.24f));
+                return 0d;
+            }
 
             if (IsBackpackFull)
             {
@@ -543,14 +569,16 @@ namespace AstroCore.Buildings
             }
 
             double rawYield = targetMine.ManualPickaxeHit(powerMultiplier);
+            if (rawYield <= 0.01d) return 0d;
+
             if (targetMine.HasAutomatedRig && targetMine.StoredOre > BigNumber.Zero)
             {
-                BigNumber extra = targetMine.ExtractOre(new BigNumber(Math.Max(2d, rawYield)));
+                BigNumber extra = targetMine.ExtractOre(new BigNumber(Math.Max(1d, rawYield)));
                 rawYield += extra.ToDouble();
             }
 
             double room = Math.Max(0d, MaxPlayerCarryOre - CarriedPlayerOre);
-            double addedToPack = Math.Min(room, Math.Max(3d, Math.Round(rawYield)));
+            double addedToPack = Math.Min(room, Math.Max(1d, Math.Round(rawYield)));
             if (addedToPack <= 0.01d) return 0d;
 
             bool isSulfur = (targetMine.Resource != null && targetMine.Resource.name.Contains("Sulfur")) || targetMine.name.Contains("Sulfur");
@@ -563,13 +591,18 @@ namespace AstroCore.Buildings
             totalManualHits++;
 
             string resName = targetMine.Resource != null ? targetMine.Resource.displayName : (isSulfur ? "Sülfür Kristali" : (isIron ? "Demir Cevheri" : "Bakır Kristali"));
-            if (IsBackpackFull)
+            if (targetMine.IsVeinDepleted)
             {
-                OnGameplayToast?.Invoke($"ÇANTA DOLDU ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Üsse girip 4 Cam Siloya boşalt ve SAT!", new Color(1.00f, 0.78f, 0.22f));
+                OnGameplayToast?.Invoke($"{resName} DAMARI BİTTİ! Cevherleri üste sat ve sıradaki madeni aç!", new Color(1.00f, 0.84f, 0.26f));
+            }
+            else if (IsBackpackFull)
+            {
+                OnGameplayToast?.Invoke($"ÇANTA DOLU ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Üsse girip 4 Cam Siloya boşalt ve SAT!", new Color(1.00f, 0.78f, 0.22f));
             }
             else
             {
-                OnGameplayToast?.Invoke($"+{addedToPack:0} {resName} çantaya eklendi ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})", new Color(0.32f, 0.96f, 1.00f));
+                int pct = Mathf.RoundToInt(targetMine.VeinIntegrityRatio * 100f);
+                OnGameplayToast?.Invoke($"+{addedToPack:0} {resName} ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0} · Damar %{pct})", new Color(0.32f, 0.96f, 1.00f));
             }
 
             OnPlayerHarvestedOre?.Invoke(targetMine, addedToPack);
@@ -608,13 +641,16 @@ namespace AstroCore.Buildings
             storedIronOre = 0d;
             storedSulfurOre = 0d;
 
-            double creditValue = Math.Max(8d, Math.Round(copper * 8d + iron * 13d + sulfur * 20d));
-            double shardReward = Math.Max(1d, Math.Floor(totalOre * 0.30d));
-            double goldReward = Math.Floor((iron + sulfur) * 0.25d);
-            double fuelReward = Math.Floor(sulfur * 0.35d);
+            double creditValue = Math.Max(3d, Math.Round(copper * CopperCreditValue + iron * IronCreditValue + sulfur * SulfurCreditValue));
+            double shardReward = Math.Floor(totalOre * 0.08d);
+            double goldReward = Math.Floor((iron + sulfur) * 0.08d);
+            double fuelReward = Math.Floor(sulfur * 0.10d);
 
             EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(creditValue));
-            EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(shardReward));
+            if (shardReward >= 1d)
+            {
+                EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(shardReward));
+            }
             if (goldReward >= 1d)
             {
                 EconomyManager.Instance.AddCurrency(CurrencyType.GoldIngots, new BigNumber(goldReward));
@@ -630,15 +666,16 @@ namespace AstroCore.Buildings
             }
 
             totalPlayerSoldCredits += creditValue;
-            OnGameplayToast?.Invoke($"SATILDI! +{creditValue:0} Kredi ve +{shardReward:0} Kristal bakiyene eklendi!", new Color(0.26f, 1.00f, 0.62f));
+            string shardTxt = shardReward >= 1d ? $" ve +{shardReward:0} Kristal" : "";
+            OnGameplayToast?.Invoke($"SATILDI! +{creditValue:0} Kredi{shardTxt} bakiyene eklendi!", new Color(0.26f, 1.00f, 0.62f));
             OnBaseStateChanged?.Invoke();
             return Mathf.RoundToInt((float)totalOre);
         }
 
         public (int count, BigNumber cost, bool canAfford) GetSiloUpgradeQuote(int requestedCount)
         {
-            const double baseCost = 55d;
-            const float growth = 1.18f;
+            const double baseCost = 220d;
+            const float growth = 1.24f;
             BigNumber bal = EconomyManager.Instance != null
                 ? EconomyManager.Instance.GetBalance(CurrencyType.GalacticCredits)
                 : BigNumber.Zero;

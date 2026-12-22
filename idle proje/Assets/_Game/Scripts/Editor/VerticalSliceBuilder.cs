@@ -212,9 +212,9 @@ namespace AstroCore.EditorTools
 
         private static List<ResourceDefinitionSO> CreateResources()
         {
-            var copper = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Copper.asset", "copper", "Bakır Kristali", 6d, 2.5f, new Color(0.1f, 0.9f, 1f));
-            var iron = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Iron.asset", "iron", "Demir Cevheri", 10d, 2.5f, new Color(0.75f, 0.8f, 0.85f));
-            var sulfur = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Sulfur.asset", "sulfur", "Sülfür Kristali", 15d, 3.0f, new Color(1f, 0.9f, 0.15f));
+            var copper = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Copper.asset", "copper", "Bakır Kristali", 3d, 1.8f, new Color(0.1f, 0.9f, 1f));
+            var iron = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Iron.asset", "iron", "Demir Cevheri", 6d, 1.9f, new Color(0.75f, 0.8f, 0.85f));
+            var sulfur = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Sulfur.asset", "sulfur", "Sülfür Kristali", 11d, 2.1f, new Color(1f, 0.9f, 0.15f));
             return new List<ResourceDefinitionSO> { copper, iron, sulfur };
         }
 
@@ -240,12 +240,12 @@ namespace AstroCore.EditorTools
             var palette01 = AssetDatabase.LoadAssetAtPath<ColonyPaletteSO>("Assets/_Game/Data/Planets/Palette_Planet01_RedDust.asset");
             var defs = new (string id, string title, float mult, double target, Color ground, Color accent)[]
             {
-                ("DESERT-01", "Kızıl Çöl (DESERT-01)", 1.0f, 120d, new Color(0.87f, 0.47f, 0.27f), new Color(0.10f, 0.90f, 1.00f)),
-                ("ICE-02", "Buzul Uydu (ICE-02)", 1.8f, 350d, new Color(0.45f, 0.68f, 0.85f), new Color(0.40f, 0.95f, 1.00f)),
-                ("VOLCANIC-03", "Volkanik Kuşak (VOLCANIC-03)", 3.0f, 800d, new Color(0.28f, 0.22f, 0.24f), new Color(1.00f, 0.42f, 0.12f)),
-                ("MUSHROOM-04", "Mantar Vadisi (MUSHROOM-04)", 5.0f, 1600d, new Color(0.32f, 0.24f, 0.48f), new Color(0.85f, 0.35f, 1.00f)),
-                ("CYBER-05", "Siber Çekirdek (CYBER-05)", 8.5f, 3200d, new Color(0.12f, 0.16f, 0.24f), new Color(0.15f, 1.00f, 0.65f)),
-                ("CRYSTAL-06", "Kristal Zirve (CRYSTAL-06)", 14.0f, 6500d, new Color(0.20f, 0.18f, 0.38f), new Color(0.95f, 0.25f, 0.85f))
+                ("DESERT-01", "Kızıl Çöl (DESERT-01)", 1.0f, 1800d, new Color(0.87f, 0.47f, 0.27f), new Color(0.10f, 0.90f, 1.00f)),
+                ("ICE-02", "Buzul Uydu (ICE-02)", 1.6f, 4500d, new Color(0.45f, 0.68f, 0.85f), new Color(0.40f, 0.95f, 1.00f)),
+                ("VOLCANIC-03", "Volkanik Kuşak (VOLCANIC-03)", 2.4f, 9500d, new Color(0.28f, 0.22f, 0.24f), new Color(1.00f, 0.42f, 0.12f)),
+                ("MUSHROOM-04", "Mantar Vadisi (MUSHROOM-04)", 3.8f, 18000d, new Color(0.32f, 0.24f, 0.48f), new Color(0.85f, 0.35f, 1.00f)),
+                ("CYBER-05", "Siber Çekirdek (CYBER-05)", 6.0f, 35000d, new Color(0.12f, 0.16f, 0.24f), new Color(0.15f, 1.00f, 0.65f)),
+                ("CRYSTAL-06", "Kristal Zirve (CRYSTAL-06)", 9.5f, 65000d, new Color(0.20f, 0.18f, 0.38f), new Color(0.95f, 0.25f, 0.85f))
             };
 
             var list = new List<PlanetConfigSO>();
@@ -280,10 +280,10 @@ namespace AstroCore.EditorTools
         {
             return new List<UpgradeDefinitionSO>
             {
-                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_MiningSpeed.asset", UpgradeCategory.MiningSpeed, "Kazı Hızı", 35d, 1.16f, 0.25f),
-                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_CargoCapacity.asset", UpgradeCategory.CargoCapacity, "Kargo Kapasitesi", 45d, 1.17f, 0.30f),
-                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_DroneHangar.asset", UpgradeCategory.DroneHangar, "Yeni Drone", 120d, 1.45f, 1.0f),
-                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_FlightThrusters.asset", UpgradeCategory.FlightThrusters, "Uçuş İticileri", 55d, 1.18f, 0.20f)
+                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_MiningSpeed.asset", UpgradeCategory.MiningSpeed, "Kazı Hızı", 180d, 1.24f, 0.18f),
+                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_CargoCapacity.asset", UpgradeCategory.CargoCapacity, "Kargo Kapasitesi", 220d, 1.25f, 0.22f),
+                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_DroneHangar.asset", UpgradeCategory.DroneHangar, "Yeni Drone", 750d, 1.55f, 1.0f),
+                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_FlightThrusters.asset", UpgradeCategory.FlightThrusters, "Uçuş İticileri", 240d, 1.25f, 0.16f)
             };
         }
 

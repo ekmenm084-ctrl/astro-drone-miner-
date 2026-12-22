@@ -145,7 +145,7 @@ namespace AstroCore.UI
                             AimedHitPoint = hits[i].point;
                             return;
                         }
-                        if (cur.TryGetComponent<MiningStation>(out var mine) && mine.IsUnlocked)
+                        if (cur.TryGetComponent<MiningStation>(out var mine))
                         {
                             AimedMine = mine;
                             AimedHitPoint = hits[i].point;
@@ -183,7 +183,33 @@ namespace AstroCore.UI
             if (AimedMine != null)
             {
                 string resName = AimedMine.Resource != null ? AimedMine.Resource.displayName : "Maden";
-                if (backpackFull)
+                if (!AimedMine.IsUnlocked)
+                {
+                    if (!AimedMine.IsPrerequisiteMet)
+                    {
+                        string prevName = AimedMine.PrerequisiteMine != null && AimedMine.PrerequisiteMine.Resource != null
+                            ? AimedMine.PrerequisiteMine.Resource.displayName
+                            : "önceki damarı";
+                        targetCol = DotWarnColor;
+                        prompt = $"{resName} [KİLİTLİ]  ·  Önce {prevName} yatağını aç!";
+                    }
+                    else if (AimedMine.CanUnlockWithCredits())
+                    {
+                        targetCol = DotInteractColor;
+                        prompt = $"{resName} [KİLİTLİ]  [Sol Tık / F: {AimedMine.UnlockCost.ToShortString()} Kredi ile AÇ!]";
+                    }
+                    else
+                    {
+                        targetCol = DotWarnColor;
+                        prompt = $"{resName} [KİLİTLİ]  ·  Açmak için {AimedMine.UnlockCost.ToShortString()} Kredi Gerekli (F)";
+                    }
+                }
+                else if (AimedMine.IsVeinDepleted)
+                {
+                    targetCol = DotWarnColor;
+                    prompt = $"{resName}  [DAMAR TÜKENDİ · {AimedMine.VeinRegenRemainingSeconds:0}s]";
+                }
+                else if (backpackFull)
                 {
                     targetCol = DotWarnColor;
                     prompt = $"ÇANTA DOLU ({baseCtrl.CarriedPlayerOre:0}/{baseCtrl.MaxPlayerCarryOre:0}) · Üsse Girip Silolara Boşalt!";
@@ -191,7 +217,8 @@ namespace AstroCore.UI
                 else
                 {
                     targetCol = DotMineColor;
-                    prompt = $"{resName}  [Sol Tık: Kaz · F: Otomasyon]";
+                    int pct = Mathf.RoundToInt(AimedMine.VeinIntegrityRatio * 100f);
+                    prompt = $"{resName} (%{pct})  [Sol Tık: Kaz · F: Otomasyon]";
                 }
             }
             else if (IsAimingGlassSilos)

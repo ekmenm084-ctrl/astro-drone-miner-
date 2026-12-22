@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: "Kaz\u0131 H\u0131z\u0131"
   description: "Maden kuyular\u0131n\u0131n ve drone kaz\u0131m lazerinin h\u0131z\u0131n\u0131 art\u0131r\u0131r."
   costCurrency: 0
-  baseCost: 35
-  costGrowthRate: 1.16
-  bonusPerLevel: 0.25
+  baseCost: 180
+  costGrowthRate: 1.24
+  bonusPerLevel: 0.18
   maxLevel: 0

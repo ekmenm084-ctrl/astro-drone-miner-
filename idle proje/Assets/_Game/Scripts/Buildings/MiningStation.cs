@@ -18,11 +18,15 @@ namespace AstroCore.Buildings
         [SerializeField] private ResourceDefinitionSO resourceDefinition;
         [SerializeField, Min(1)] private int level = 1;
         [SerializeField] private bool isUnlocked = true;
+        [SerializeField] private int mineOrderIndex;
+        [SerializeField] private double unlockCostCredits;
+        [SerializeField] private MiningStation prerequisiteMine;
+        [SerializeField] private GameObject lockedBarrierVisualRoot;
         [SerializeField] private OreVeinDepletion veinDepletion;
 
         [Header("Otomasyon Yapısı (Oyuncu Tarafından İnşa Edilir)")]
         [SerializeField] private bool hasAutomatedRig;
-        [SerializeField] private double rigBuildCostCredits = 100d;
+        [SerializeField] private double rigBuildCostCredits = 500d;
         [SerializeField] private GameObject automatedRigVisualRoot;
 
         [Header("Drone Bağlantı Noktası ve Mekanik Animasyon")]
@@ -44,7 +48,14 @@ namespace AstroCore.Buildings
         public ResourceDefinitionSO Resource => resourceDefinition;
         public int Level => level;
         public bool IsUnlocked => isUnlocked;
+        public int MineOrderIndex => mineOrderIndex;
+        public MiningStation PrerequisiteMine => prerequisiteMine;
+        public bool IsPrerequisiteMet => prerequisiteMine == null || prerequisiteMine.IsUnlocked;
+        public BigNumber UnlockCost => new BigNumber(System.Math.Max(0d, unlockCostCredits));
         public bool HasAutomatedRig => hasAutomatedRig;
+        public float VeinIntegrityRatio => veinDepletion != null ? veinDepletion.IntegrityRatio : 1f;
+        public bool IsVeinDepleted => veinDepletion != null && veinDepletion.IsDepleted;
+        public float VeinRegenRemainingSeconds => veinDepletion != null ? veinDepletion.RegenerationRemainingSeconds : 0f;
         public BigNumber RigBuildCost
         {
             get
@@ -52,12 +63,11 @@ namespace AstroCore.Buildings
                 double cost = rigBuildCostCredits;
                 if (cost <= 100d)
                 {
-                    string n = resourceDefinition != null ? resourceDefinition.name : gameObject.name;
-                    if (n.Contains("Sulfur") || gameObject.name.Contains("Sulfur")) cost = 280d;
-                    else if (n.Contains("Iron") || gameObject.name.Contains("Iron") || gameObject.name.Contains("02")) cost = 180d;
-                    else cost = 100d;
+                    if (mineOrderIndex <= 0) cost = 500d;
+                    else if (mineOrderIndex == 1) cost = 950d;
+                    else cost = System.Math.Round(1200d * System.Math.Pow(1.32d, mineOrderIndex - 2) / 50d) * 50d;
                 }
-                return new BigNumber(System.Math.Max(25d, cost));
+                return new BigNumber(System.Math.Max(250d, cost));
             }
         }
         public BigNumber StoredOre => storedOre;
@@ -122,6 +132,54 @@ namespace AstroCore.Buildings
                 drillArmBaseCaptured = true;
             }
             SyncAutomatedRigVisual();
+            SyncLockedBarrierVisual();
+        }
+
+        public void ConfigureProgression(int orderIdx, bool startUnlocked, double unlockCost, MiningStation prerequisite, GameObject lockedBarrierRoot = null)
+        {
+            mineOrderIndex = Mathf.Max(0, orderIdx);
+            isUnlocked = startUnlocked;
+            unlockCostCredits = System.Math.Max(0d, unlockCost);
+            prerequisiteMine = prerequisite;
+            if (lockedBarrierRoot != null) lockedBarrierVisualRoot = lockedBarrierRoot;
+            SyncLockedBarrierVisual();
+        }
+
+        public bool CanUnlockWithCredits()
+        {
+            if (isUnlocked || !IsPrerequisiteMet || EconomyManager.Instance == null) return false;
+            return EconomyManager.Instance.CanAfford(CurrencyType.GalacticCredits, UnlockCost);
+        }
+
+        public bool TryUnlockWithCredits()
+        {
+            if (isUnlocked || !IsPrerequisiteMet || EconomyManager.Instance == null) return false;
+            BigNumber cost = UnlockCost;
+            if (cost > BigNumber.Zero && !EconomyManager.Instance.TrySpend(CurrencyType.GalacticCredits, cost))
+            {
+                return false;
+            }
+
+            isUnlocked = true;
+            SyncLockedBarrierVisual();
+            TriggerPulse();
+            OnInventoryChanged?.Invoke(this);
+            return true;
+        }
+
+        public void SetUnlockedForRestore(bool unlocked)
+        {
+            isUnlocked = unlocked;
+            if (!isUnlocked)
+            {
+                hasAutomatedRig = false;
+                storedOre = BigNumber.Zero;
+                fractionalAccumulator = 0d;
+            }
+            SyncAutomatedRigVisual();
+            SyncLockedBarrierVisual();
+            if (veinDepletion != null) veinDepletion.ResetFullIntegrity();
+            OnInventoryChanged?.Invoke(this);
         }
 
         public void ConfigureVisualAnimators(
@@ -144,18 +202,20 @@ namespace AstroCore.Buildings
                 drillArmBaseCaptured = true;
             }
             SyncAutomatedRigVisual();
+            SyncLockedBarrierVisual();
         }
 
         public bool CanAffordAutomatedRig()
         {
-            return !hasAutomatedRig
+            return isUnlocked
+                && !hasAutomatedRig
                 && EconomyManager.Instance != null
                 && EconomyManager.Instance.CanAfford(CurrencyType.GalacticCredits, RigBuildCost);
         }
 
         public bool TryBuildAutomatedRig()
         {
-            if (hasAutomatedRig || EconomyManager.Instance == null) return false;
+            if (!isUnlocked || hasAutomatedRig || EconomyManager.Instance == null) return false;
             if (!EconomyManager.Instance.TrySpend(CurrencyType.GalacticCredits, RigBuildCost)) return false;
 
             hasAutomatedRig = true;
@@ -178,23 +238,42 @@ namespace AstroCore.Buildings
         }
 
         /// <summary>
-        /// Oyuncunun elindeki kazmayla madene fiziksel vuruşu: maden sarsılır ve ham cevher koparılır.
+        /// Oyuncunun elindeki kazmayla madene fiziksel vuruşu: maden kilitliyse veya tükendiyse cevher vermez.
+        /// Dengeli ilerleme için vuruş başına 1 cevher (yükseltmelerle kademeli artış) koparılır.
         /// </summary>
         public double ManualPickaxeHit(float powerMultiplier = 1f)
         {
+            if (!isUnlocked) return 0d;
+            if (veinDepletion != null && veinDepletion.IsDepleted) return 0d;
+
             TriggerPulse();
             double speedMult = UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d;
-            double yield = System.Math.Max(2.0d, 3.0d * powerMultiplier * speedMult);
+            double bonusFromUpgrades = System.Math.Max(0d, (speedMult - 1d) * 0.60d);
+            double yield = System.Math.Max(1.0d, System.Math.Floor(1.0d + bonusFromUpgrades) * System.Math.Max(1f, powerMultiplier));
+
             if (veinDepletion != null)
             {
-                float veinMult = veinDepletion.ConsumeAndGetYieldMultiplier((float)yield);
-                if (veinMult > 0f && veinMult < 1f)
-                {
-                    yield = System.Math.Max(1.0d, yield * veinMult);
-                }
+                float remainingBefore = veinDepletion.CurrentIntegrity;
+                if (remainingBefore <= 0.001f) return 0d;
+                yield = System.Math.Min(yield, System.Math.Max(1d, System.Math.Ceiling(remainingBefore)));
+                veinDepletion.ConsumeAndGetYieldMultiplier((float)yield);
             }
+
             OnInventoryChanged?.Invoke(this);
             return yield;
+        }
+
+        private void SyncLockedBarrierVisual()
+        {
+            if (lockedBarrierVisualRoot == null)
+            {
+                Transform found = transform.Find("LockedBarrierVisual");
+                if (found != null) lockedBarrierVisualRoot = found.gameObject;
+            }
+            if (lockedBarrierVisualRoot != null && lockedBarrierVisualRoot.activeSelf != !isUnlocked)
+            {
+                lockedBarrierVisualRoot.SetActive(!isUnlocked);
+            }
         }
 
         private void SyncAutomatedRigVisual()
@@ -277,6 +356,7 @@ namespace AstroCore.Buildings
         {
             if (isUnlocked) return;
             isUnlocked = true;
+            SyncLockedBarrierVisual();
             TriggerPulse();
             OnInventoryChanged?.Invoke(this);
         }

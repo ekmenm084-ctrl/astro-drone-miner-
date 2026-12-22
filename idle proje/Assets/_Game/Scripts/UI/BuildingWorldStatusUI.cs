@@ -111,12 +111,38 @@ namespace AstroCore.UI
                     ? customDisplayTitle
                     : (miningStation.Resource != null ? miningStation.Resource.displayName : "Maden Kuyusu");
 
-                if (!miningStation.HasAutomatedRig)
+                if (!miningStation.IsUnlocked)
+                {
+                    if (headerText != null) headerText.text = $"[KİLİTLİ] {title}";
+                    fill = 0f;
+                    barCol = miningStation.CanUnlockWithCredits()
+                        ? new Color(0.28f, 0.96f, 0.62f, 1f)
+                        : new Color(0.95f, 0.42f, 0.24f, 1f);
+                    if (statusText != null)
+                    {
+                        if (!miningStation.IsPrerequisiteMet)
+                        {
+                            statusText.text = "Önce yakındaki önceki madeni aç!";
+                        }
+                        else
+                        {
+                            statusText.text = $"Açmak için: {miningStation.UnlockCost.ToShortString()} Kredi";
+                        }
+                    }
+                }
+                else if (!miningStation.HasAutomatedRig)
                 {
                     if (headerText != null) headerText.text = $"{title} · Ham Damar";
-                    fill = 0f;
-                    barCol = new Color(1.00f, 0.70f, 0.24f, 1f);
-                    if (statusText != null) statusText.text = $"Kazma ile Kaz · Kazıcı Kur: {miningStation.RigBuildCost.ToShortString()} Cr";
+                    fill = miningStation.VeinIntegrityRatio;
+                    barCol = miningStation.IsVeinDepleted
+                        ? new Color(0.88f, 0.34f, 0.26f, 1f)
+                        : new Color(1.00f, 0.70f, 0.24f, 1f);
+                    if (statusText != null)
+                    {
+                        statusText.text = miningStation.IsVeinDepleted
+                            ? $"Damar Tükendi ({miningStation.VeinRegenRemainingSeconds:0}s) · Yeni Maden Aç!"
+                            : $"Damar %{Mathf.RoundToInt(fill * 100f)} · Kazıcı: {miningStation.RigBuildCost.ToShortString()} Cr";
+                    }
                 }
                 else
                 {

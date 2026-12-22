@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.ResourceDefinitionSO
   resourceId: sulfur
   displayName: "S\xFClf\xFCr Kristali"
-  rawUnitValue: 15
-  refinedValueMultiplier: 3
+  rawUnitValue: 11
+  refinedValueMultiplier: 2.1
   crystalColor: {r: 1, g: 0.9, b: 0.15, a: 1}
