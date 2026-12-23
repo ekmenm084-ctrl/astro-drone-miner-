@@ -896,7 +896,11 @@ namespace AstroCore.EditorTools
 
         private static void ApplyBlenderMaterialsRecursively(Transform root, Dictionary<string, Material> bMats)
         {
-            Material fallback = bMats["Mat_WhiteHull"];
+            Material fallback = null;
+            if (!bMats.TryGetValue("Mat_WhiteHull", out fallback) && !bMats.TryGetValue("Armor_Gray", out fallback))
+            {
+                foreach (var kv in bMats) { fallback = kv.Value; break; }
+            }
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] src = r.sharedMaterials;
@@ -1607,50 +1611,197 @@ namespace AstroCore.EditorTools
             }
         }
 
+        private const string BlenderDroneFbxPath = "Assets/_Game/Art/Models/Drones/AstroDrone_Blender.fbx";
+        private const string BlenderDroneMatDir = "Assets/_Game/Art/Materials/Drones/BlenderDrone";
+
+        private static Dictionary<string, Material> EnsureBlenderDroneMaterials()
+        {
+            EnsureFolder("Assets/_Game/Art/Materials");
+            EnsureFolder("Assets/_Game/Art/Materials/Drones");
+            EnsureFolder(BlenderDroneMatDir);
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            // Astro_Drone_Mining_Robot.blend dosyasındaki 8 orijinal Blender materyalinin 1:1 URP karşılıkları
+            var specs = new (string name, Color baseCol, float metallic, float roughness, Color emission, float emissionStrength, bool transparent)[]
+            {
+                ("Armor_Gray",       new Color(0.24f, 0.28f, 0.33f, 1f), 0.72f, 0.46f, Color.black, 0.0f, false),
+                ("Black_Metal",      new Color(0.05f, 0.06f, 0.07f, 1f), 0.88f, 0.45f, Color.black, 0.0f, false),
+                ("Dark_Metal",       new Color(0.10f, 0.12f, 0.16f, 1f), 0.88f, 0.44f, Color.black, 0.0f, false),
+                ("Light_Gray_Metal", new Color(0.42f, 0.46f, 0.52f, 1f), 0.85f, 0.42f, Color.black, 0.0f, false),
+                ("Orange_Warning",   new Color(0.95f, 0.36f, 0.03f, 1f), 0.38f, 0.44f, Color.black, 0.0f, false),
+                ("Blue_Energy",      new Color(0.06f, 0.54f, 1.00f, 1f), 0.05f, 0.12f, new Color(0.06f, 0.54f, 1.00f), 4.0f, false),
+                ("Cyan_Light",       new Color(0.08f, 0.90f, 1.00f, 1f), 0.05f, 0.12f, new Color(0.08f, 0.90f, 1.00f), 3.4f, false),
+                ("Glass",            new Color(0.10f, 0.28f, 0.42f, 0.34f), 0.05f, 0.05f, new Color(0.04f, 0.18f, 0.28f), 0.4f, true),
+            };
+
+            var dict = new Dictionary<string, Material>(specs.Length);
+            foreach (var s in specs)
+            {
+                string path = $"{BlenderDroneMatDir}/{s.name}.mat";
+                Material mat = LoadOrCreateMat(path, lit);
+                float smoothness = Mathf.Clamp01(1f - s.roughness);
+
+                if (s.transparent)
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                    if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+                    if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                    if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+                    if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 0);
+                    mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.renderQueue = (int)RenderQueue.Transparent;
+                }
+                else
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+                    if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+                    mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.renderQueue = (int)RenderQueue.Geometry;
+                }
+
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", s.baseCol);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", s.baseCol);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", s.metallic);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+
+                if (s.emissionStrength > 0.01f)
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", s.emission * s.emissionStrength);
+                }
+                else
+                {
+                    mat.DisableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.black);
+                }
+
+                EditorUtility.SetDirty(mat);
+                dict[s.name] = mat;
+            }
+            return dict;
+        }
+
         private static MiningDroneUnit EnsureMiningDronePlaceholderPrefab(Dictionary<string, Material> m, Dictionary<string, Mesh> meshes)
         {
             EnsureFolder("Assets/_Game/Prefabs");
             EnsureFolder("Assets/_Game/Prefabs/Drones");
             const string prefabPath = "Assets/_Game/Prefabs/Drones/Prefab_MiningDrone.prefab";
 
-            var root = new GameObject("Prefab_MiningDrone");
-            root.transform.localScale = Vector3.one * 2.2f;
-
-            // Özel model değişimi için tek ebeveyn kök: "DroneVisualModel"
-            var visualRoot = new GameObject("DroneVisualModel");
-            visualRoot.transform.SetParent(root.transform, false);
-
-            MeshPart("HullCore", meshes["BevelBox_Soft"], visualRoot.transform, Vector3.zero, Vector3.zero, new Vector3(0.95f, 0.46f, 1.15f), m["CeramicWhite"]);
-            MeshPart("HullTopArmor", meshes["BevelBox_Unit"], visualRoot.transform, new Vector3(0f, 0.24f, -0.05f), Vector3.zero, new Vector3(0.72f, 0.16f, 0.84f), m["HabitatCobalt"]);
-            MeshPart("SensorEye", meshes["BevelBox_Flat"], visualRoot.transform, new Vector3(0f, 0.04f, 0.56f), Vector3.zero, new Vector3(0.42f, 0.16f, 0.12f), m["GlowCyan"]);
-
-            Vector3[] armOffsets =
+            AssetDatabase.ImportAsset(BlenderDroneFbxPath, ImportAssetOptions.ForceUpdate);
+            GameObject droneFbx = AssetDatabase.LoadAssetAtPath<GameObject>(BlenderDroneFbxPath);
+            if (droneFbx == null)
             {
-                new Vector3(-0.62f, 0.10f,  0.52f),
-                new Vector3( 0.62f, 0.10f,  0.52f),
-                new Vector3(-0.62f, 0.10f, -0.52f),
-                new Vector3( 0.62f, 0.10f, -0.52f),
-            };
-            var rotors = new Transform[4];
-            for (int i = 0; i < 4; i++)
-            {
-                MeshPart($"Arm_{i}", meshes["BevelBox_Flat"], visualRoot.transform, armOffsets[i] * 0.55f, Vector3.zero, new Vector3(0.22f, 0.08f, 0.22f), m["SlateTrim"]);
-                Prim($"ThrusterPod_{i}", PrimitiveType.Cylinder, visualRoot.transform, armOffsets[i], Vector3.zero, new Vector3(0.32f, 0.08f, 0.32f), m["SlateNavy"]);
-                var rotorPivot = new GameObject($"Rotor_{i}");
-                rotorPivot.transform.SetParent(visualRoot.transform, false);
-                rotorPivot.transform.localPosition = armOffsets[i] + new Vector3(0f, 0.10f, 0f);
-                MeshPart("BladeA", meshes["BevelBox_Flat"], rotorPivot.transform, Vector3.zero, Vector3.zero, new Vector3(0.56f, 0.025f, 0.07f), m["GlowCyan"]);
-                MeshPart("BladeB", meshes["BevelBox_Flat"], rotorPivot.transform, Vector3.zero, new Vector3(0f, 90f, 0f), new Vector3(0.56f, 0.025f, 0.07f), m["GlowCyan"]);
-                rotors[i] = rotorPivot.transform;
+                Debug.LogError($"[ColonyWorldVisualBuilder] Blender drone modeli bulunamadı: {BlenderDroneFbxPath}");
+                return null;
             }
 
-            // Alt kargo haznesi (cevher taşırken parlar)
-            GameObject cargoPod = MeshPart("CargoPod", meshes["CrystalChunk"], visualRoot.transform, new Vector3(0f, -0.36f, 0f), Vector3.zero, new Vector3(0.48f, 0.42f, 0.48f), m["GlowGold"]);
-            // Kazı lazer ışını (maden üstünde kazarken yanar)
-            GameObject beamObj = Prim("MiningLaserBeam", PrimitiveType.Cylinder, visualRoot.transform, new Vector3(0f, -2.85f, 0f), Vector3.zero, new Vector3(0.11f, 2.65f, 0.11f), m["VfxPlasmaBeam"]);
+            Dictionary<string, Material> dMats = EnsureBlenderDroneMaterials();
+
+            var root = new GameObject("Prefab_MiningDrone");
+            root.transform.localScale = Vector3.one * 1.65f;
+
+            // Blender Astro_Drone_Mining_Robot.blend modelini 1:1 entegre et!
+            // (-90, 0, 0) dönüşü Blender Z-yukarı / -Y-ileri eksenini Unity +Y-yukarı / +Z-ileri eksenine hizalar
+            var modelInst = (GameObject)PrefabUtility.InstantiatePrefab(droneFbx);
+            modelInst.name = "DroneVisualModel";
+            modelInst.transform.SetParent(root.transform, false);
+            modelInst.transform.localPosition = Vector3.zero;
+            modelInst.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            modelInst.transform.localScale = Vector3.one;
+
+            ApplyBlenderMaterialsRecursively(modelInst.transform, dMats);
+
+            // Tüm 16 mekanik eklem pivotunu bul ve MiningDroneUnit animasyon sistemine bağla
+            Transform[] pods =
+            {
+                FindDeepChild(modelInst.transform, "EnginePod_FL"),
+                FindDeepChild(modelInst.transform, "EnginePod_FR"),
+                FindDeepChild(modelInst.transform, "EnginePod_RL"),
+                FindDeepChild(modelInst.transform, "EnginePod_RR"),
+            };
+            Transform[] rotors =
+            {
+                FindDeepChild(modelInst.transform, "TurbineRotor_FL"),
+                FindDeepChild(modelInst.transform, "TurbineRotor_FR"),
+                FindDeepChild(modelInst.transform, "TurbineRotor_RL"),
+                FindDeepChild(modelInst.transform, "TurbineRotor_RR"),
+            };
+            Transform[] glows =
+            {
+                FindDeepChild(modelInst.transform, "ThrusterGlow_FL"),
+                FindDeepChild(modelInst.transform, "ThrusterGlow_FR"),
+                FindDeepChild(modelInst.transform, "ThrusterGlow_RL"),
+                FindDeepChild(modelInst.transform, "ThrusterGlow_RR"),
+            };
+
+            // 4 motor nozulunun altına zarif ve gerçekçi parlayan plazma itici alev konileri ekle
+            for (int i = 0; i < glows.Length; i++)
+            {
+                if (glows[i] == null) continue;
+                Prim($"ThrusterPlume_{i}", PrimitiveType.Cylinder, glows[i], new Vector3(0f, 0f, -0.10f), new Vector3(90f, 0f, 0f), new Vector3(0.15f, 0.12f, 0.15f), m["VfxPlasmaBeam"]);
+            }
+
+            Transform drillShoulder = FindDeepChild(modelInst.transform, "DrillShoulderPivot");
+            Transform drillElbow    = FindDeepChild(modelInst.transform, "DrillElbowPivot");
+            Transform drillSpinHead = FindDeepChild(modelInst.transform, "DrillSpinHeadPivot");
+            Transform clawShoulder  = FindDeepChild(modelInst.transform, "ClawShoulderPivot");
+            Transform clawElbow     = FindDeepChild(modelInst.transform, "ClawElbowPivot");
+            Transform jawUpper      = FindDeepChild(modelInst.transform, "ClawJawUpperPivot");
+            Transform jawLower      = FindDeepChild(modelInst.transform, "ClawJawLowerPivot");
+            Transform legL          = FindDeepChild(modelInst.transform, "LegHipPivot_L");
+            Transform legR          = FindDeepChild(modelInst.transform, "LegHipPivot_R");
+
+            // Matkap ucundan maden kristaline uzanan lazer/plazma kazı ışını + kıvılcım partikülleri
+            Transform drillBeamParent = drillElbow != null ? drillElbow : modelInst.transform;
+            GameObject beamObj = Prim("MiningLaserBeam", PrimitiveType.Cylinder, drillBeamParent, new Vector3(0f, -1.65f, -0.40f), new Vector3(12f, 0f, 0f), new Vector3(0.065f, 1.35f, 0.065f), m["VfxPlasmaBeam"]);
+
+            var sparksGo = new GameObject("DrillMiningSparks");
+            sparksGo.transform.SetParent(drillBeamParent, false);
+            sparksGo.transform.localPosition = new Vector3(0f, -0.95f, -0.18f);
+            var sparksPs = sparksGo.AddComponent<ParticleSystem>();
+            var mainPs = sparksPs.main;
+            mainPs.playOnAwake = false;
+            mainPs.loop = false;
+            mainPs.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.45f);
+            mainPs.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 5.5f);
+            mainPs.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
+            mainPs.startColor = new ParticleSystem.MinMaxGradient(new Color(0.28f, 0.96f, 1.00f), new Color(1.00f, 0.62f, 0.14f));
+            mainPs.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emPs = sparksPs.emission;
+            emPs.enabled = false;
+            var shapePs = sparksPs.shape;
+            shapePs.shapeType = ParticleSystemShapeType.Sphere;
+            shapePs.radius = 0.16f;
+            var psRend = sparksGo.GetComponent<ParticleSystemRenderer>();
+            if (psRend != null && m.TryGetValue("VfxParticleSoft", out Material softMat))
+            {
+                psRend.sharedMaterial = softMat;
+            }
+
+            // Arka kargo kutusu üstünde cevher taşırken parlayan kristal göstergesi
+            GameObject cargoPod = MeshPart("CargoOreIndicator", meshes["CrystalChunk"], modelInst.transform, new Vector3(0f, 0.56f, -0.18f), Vector3.zero, new Vector3(0.38f, 0.34f, 0.38f), m["GlowGold"]);
 
             var droneUnit = root.AddComponent<MiningDroneUnit>();
-            droneUnit.WireVisuals(rotors, beamObj, cargoPod);
+            droneUnit.WireBlenderRig(
+                modelInst.transform,
+                pods,
+                rotors,
+                glows,
+                drillShoulder,
+                drillElbow,
+                drillSpinHead,
+                clawShoulder,
+                clawElbow,
+                jawUpper,
+                jawLower,
+                legL,
+                legR,
+                beamObj,
+                sparksPs,
+                cargoPod);
 
             var prefabGo = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);

@@ -1,0 +1,146 @@
+{
+  "Armor_Gray": {
+    "base": [
+      0.2,
+      0.23,
+      0.27,
+      1.0
+    ],
+    "metallic": 0.72,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Black_Metal": {
+    "base": [
+      0.028,
+      0.032,
+      0.038,
+      1.0
+    ],
+    "metallic": 0.92,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Blue_Energy": {
+    "base": [
+      0.04,
+      0.5,
+      1.0,
+      1.0
+    ],
+    "metallic": 0.0,
+    "roughness": 0.12,
+    "alpha": 1.0,
+    "emission": [
+      0.04,
+      0.5,
+      1.0
+    ],
+    "emission_strength": 22.0,
+    "transmission": 0.0
+  },
+  "Cyan_Light": {
+    "base": [
+      0.06,
+      0.88,
+      1.0,
+      1.0
+    ],
+    "metallic": 0.0,
+    "roughness": 0.12,
+    "alpha": 1.0,
+    "emission": [
+      0.06,
+      0.88,
+      1.0
+    ],
+    "emission_strength": 16.0,
+    "transmission": 0.0
+  },
+  "Dark_Metal": {
+    "base": [
+      0.075,
+      0.09,
+      0.115,
+      1.0
+    ],
+    "metallic": 0.9,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Glass": {
+    "base": [
+      0.05,
+      0.16,
+      0.24,
+      1.0
+    ],
+    "metallic": 0.0,
+    "roughness": 0.04,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.85
+  },
+  "Light_Gray_Metal": {
+    "base": [
+      0.36,
+      0.4,
+      0.45,
+      1.0
+    ],
+    "metallic": 0.88,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Orange_Warning": {
+    "base": [
+      0.95,
+      0.36,
+      0.03,
+      1.0
+    ],
+    "metallic": 0.38,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  }
+}
