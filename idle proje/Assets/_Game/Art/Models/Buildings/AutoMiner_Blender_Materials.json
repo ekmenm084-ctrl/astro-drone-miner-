@@ -1,0 +1,218 @@
+{
+  "Amber_Beacon": {
+    "base": [
+      1.0,
+      0.56,
+      0.06,
+      1.0
+    ],
+    "metallic": 0.0,
+    "roughness": 0.12,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      0.56,
+      0.06
+    ],
+    "emission_strength": 18.0,
+    "transmission": 0.0
+  },
+  "Armor_Gray": {
+    "base": [
+      0.21,
+      0.24,
+      0.28,
+      1.0
+    ],
+    "metallic": 0.76,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Black_Metal": {
+    "base": [
+      0.025,
+      0.03,
+      0.036,
+      1.0
+    ],
+    "metallic": 0.9,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Chrome_Rod": {
+    "base": [
+      0.76,
+      0.79,
+      0.83,
+      1.0
+    ],
+    "metallic": 0.98,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Cyan_Light": {
+    "base": [
+      0.06,
+      0.88,
+      1.0,
+      1.0
+    ],
+    "metallic": 0.0,
+    "roughness": 0.12,
+    "alpha": 1.0,
+    "emission": [
+      0.06,
+      0.88,
+      1.0
+    ],
+    "emission_strength": 15.0,
+    "transmission": 0.0
+  },
+  "Dark_Metal": {
+    "base": [
+      0.075,
+      0.09,
+      0.11,
+      1.0
+    ],
+    "metallic": 0.88,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Glass_Tube": {
+    "base": [
+      0.12,
+      0.75,
+      0.92,
+      1.0
+    ],
+    "metallic": 0.0,
+    "roughness": 0.04,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.9
+  },
+  "Light_Metal": {
+    "base": [
+      0.4,
+      0.43,
+      0.47,
+      1.0
+    ],
+    "metallic": 0.92,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Orange_Warning": {
+    "base": [
+      0.94,
+      0.37,
+      0.03,
+      1.0
+    ],
+    "metallic": 0.32,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Red_Cable": {
+    "base": [
+      0.64,
+      0.1,
+      0.07,
+      1.0
+    ],
+    "metallic": 0.12,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Rock_Mat": {
+    "base": [
+      0.24,
+      0.18,
+      0.14,
+      1.0
+    ],
+    "metallic": 0.05,
+    "roughness": 0.5,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emission_strength": 0.0,
+    "transmission": 0.0
+  },
+  "Thermal_Orange": {
+    "base": [
+      1.0,
+      0.42,
+      0.04,
+      1.0
+    ],
+    "metallic": 0.0,
+    "roughness": 0.12,
+    "alpha": 1.0,
+    "emission": [
+      1.0,
+      0.42,
+      0.04
+    ],
+    "emission_strength": 22.0,
+    "transmission": 0.0
+  }
+}

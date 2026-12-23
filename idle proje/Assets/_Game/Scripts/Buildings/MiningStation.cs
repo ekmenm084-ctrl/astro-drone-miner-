@@ -34,6 +34,9 @@ namespace AstroCore.Buildings
         [SerializeField] private Transform drillHeadTransform;
         [SerializeField] private Transform drillArmTransform;
         [SerializeField] private Transform beaconGlowTransform;
+        [SerializeField] private Transform drillPulleyLeftTransform;
+        [SerializeField] private Transform drillPulleyRightTransform;
+        [SerializeField] private bool useBlenderAutoMinerAxes;
 
         private BigNumber storedOre = BigNumber.Zero;
         private double fractionalAccumulator;
@@ -42,6 +45,8 @@ namespace AstroCore.Buildings
         private Vector3 restLocalScale = Vector3.one;
         private Vector3 drillArmBaseLocalPos;
         private bool drillArmBaseCaptured;
+        private Vector3 beaconBaseLocalScale = Vector3.one;
+        private bool beaconBaseCaptured;
         private float mechAnimPhase;
 
         public BuildingConfigSO Config => config;
@@ -189,11 +194,17 @@ namespace AstroCore.Buildings
             Transform beaconGlow,
             GameObject rigRoot = null,
             bool startAutomated = false,
-            double buildCost = 100d)
+            double buildCost = 100d,
+            Transform pulleyLeft = null,
+            Transform pulleyRight = null,
+            bool blenderAxes = false)
         {
             drillHeadTransform = drillHead;
             drillArmTransform = drillArm;
             beaconGlowTransform = beaconGlow;
+            drillPulleyLeftTransform = pulleyLeft;
+            drillPulleyRightTransform = pulleyRight;
+            useBlenderAutoMinerAxes = blenderAxes;
             automatedRigVisualRoot = rigRoot;
             hasAutomatedRig = startAutomated;
             rigBuildCostCredits = System.Math.Max(25d, buildCost);
@@ -201,6 +212,11 @@ namespace AstroCore.Buildings
             {
                 drillArmBaseLocalPos = drillArmTransform.localPosition;
                 drillArmBaseCaptured = true;
+            }
+            if (beaconGlowTransform != null)
+            {
+                beaconBaseLocalScale = beaconGlowTransform.localScale;
+                beaconBaseCaptured = true;
             }
             SyncAutomatedRigVisual();
             SyncLockedBarrierVisual();
@@ -487,7 +503,15 @@ namespace AstroCore.Buildings
 
             if (drillHeadTransform != null)
             {
-                drillHeadTransform.Rotate(Vector3.up, 420f * speedMult * dt, Space.Self);
+                if (useBlenderAutoMinerAxes)
+                {
+                    // Blender FBX yerel +Z ekseni dikey matkap burgusu eksenidir
+                    drillHeadTransform.Rotate(Vector3.forward, 680f * speedMult * dt, Space.Self);
+                }
+                else
+                {
+                    drillHeadTransform.Rotate(Vector3.up, 420f * speedMult * dt, Space.Self);
+                }
             }
 
             if (drillArmTransform != null)
@@ -497,14 +521,36 @@ namespace AstroCore.Buildings
                     drillArmBaseLocalPos = drillArmTransform.localPosition;
                     drillArmBaseCaptured = true;
                 }
-                float plunge = Mathf.Sin(mechAnimPhase * 6.5f) * 0.06f;
-                drillArmTransform.localPosition = drillArmBaseLocalPos + new Vector3(0f, plunge, 0f);
+                if (useBlenderAutoMinerAxes)
+                {
+                    // Matkap taşıyıcı araba ray üzerinde dikey (yerel +Z) inip çıkar + hafif darbe titreşimi
+                    float stroke = Mathf.Sin(mechAnimPhase * 4.4f) * 0.13f;
+                    float jackhammer = Mathf.Sin(mechAnimPhase * 32f) * 0.008f * speedMult;
+                    drillArmTransform.localPosition = drillArmBaseLocalPos + new Vector3(0f, 0f, stroke + jackhammer);
+                }
+                else
+                {
+                    float plunge = Mathf.Sin(mechAnimPhase * 6.5f) * 0.06f;
+                    drillArmTransform.localPosition = drillArmBaseLocalPos + new Vector3(0f, plunge, 0f);
+                }
+            }
+
+            if (useBlenderAutoMinerAxes)
+            {
+                float pulleyVel = Mathf.Cos(mechAnimPhase * 4.4f) * 210f * speedMult * dt;
+                if (drillPulleyLeftTransform != null) drillPulleyLeftTransform.Rotate(Vector3.right, pulleyVel, Space.Self);
+                if (drillPulleyRightTransform != null) drillPulleyRightTransform.Rotate(Vector3.right, pulleyVel, Space.Self);
             }
 
             if (beaconGlowTransform != null)
             {
-                float s = 1f + Mathf.Sin(mechAnimPhase * 4.2f) * 0.16f;
-                beaconGlowTransform.localScale = new Vector3(0.22f * s, 0.22f * s, 0.22f * s);
+                if (!beaconBaseCaptured)
+                {
+                    beaconBaseLocalScale = beaconGlowTransform.localScale;
+                    beaconBaseCaptured = true;
+                }
+                float s = 1f + Mathf.Sin(mechAnimPhase * 4.8f) * 0.14f;
+                beaconGlowTransform.localScale = beaconBaseLocalScale * s;
             }
         }
     }

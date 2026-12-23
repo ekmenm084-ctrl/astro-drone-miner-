@@ -280,6 +280,7 @@ namespace AstroCore.EditorTools
 
         public static void UpgradeColonyBuildingsInScene(Scene scene, Dictionary<string, Material> m)
         {
+            cachedAutoMinerPrefab = null;
             Dictionary<string, Mesh> meshes = ColonyHabitatMeshBuilder.BuildOrLoadAllMeshes();
 
             DroneHub hub = Object.FindAnyObjectByType<DroneHub>();
@@ -1483,39 +1484,38 @@ namespace AstroCore.EditorTools
             MeshPart("Crystal_LowA",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.22f, 0.28f, -0.32f), new Vector3(24f, 15f, -18f), new Vector3(0.86f, 1.15f, 0.86f), crystalMat);
             MeshPart("Crystal_LowB",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.98f, 0.28f,  0.38f), new Vector3(-12f, -55f, 22f),new Vector3(0.78f, 1.02f, 0.78f), crystalMat);
 
-            // 3. Gerçekçi Mekanik Sondaj / Ekskavatör Makinesi (Dönen Matkap + Hareketli Kol + Durum Feneri)
-            var rigRoot = new GameObject("ExcavatorRig");
-            rigRoot.transform.SetParent(mine.transform, false);
-            rigRoot.transform.localPosition = new Vector3(0.68f, 0.16f, -0.44f);
-            rigRoot.transform.localRotation = Quaternion.Euler(0f, -34f, 0f);
+            // 3. YENİ BLENDER OTOMATİK KAZICI MODELİ (otomasyon_miner.blend -> AutoMiner_Blender.fbx, 259 parça 1:1!)
+            GameObject autoMinerPrefab = EnsureBlenderAutoMinerPrefab();
+            GameObject rigRoot;
+            Transform drillHead = null;
+            Transform drillArm = null;
+            Transform beaconGlow = null;
+            Transform pulleyLeft = null;
+            Transform pulleyRight = null;
+            bool useBlenderAxes = false;
 
-            MeshPart("RigChassis", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(0f, 0.22f, 0f), Vector3.zero, new Vector3(1.18f, 0.36f, 1.14f), m["SlateTrim"]);
-            MeshPart("RigReactorBody", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(0.08f, 0.66f, 0.12f), Vector3.zero, new Vector3(0.92f, 0.68f, 0.88f), m["CeramicWhite"]);
-            MeshPart("RigArmorCap", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(0.08f, 1.06f, 0.12f), Vector3.zero, new Vector3(0.82f, 0.26f, 0.78f), accentMat);
-            MeshPart("OreHopper", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(0.42f, 0.56f, -0.24f), new Vector3(0f, 0f, -12f), new Vector3(0.44f, 0.52f, 0.56f), m["AlloySilver"]);
+            if (autoMinerPrefab != null)
+            {
+                rigRoot = (GameObject)PrefabUtility.InstantiatePrefab(autoMinerPrefab, mine.transform);
+                rigRoot.name = "ExcavatorRig";
+                rigRoot.transform.localPosition = new Vector3(0.62f, 0.15f, -0.44f);
+                rigRoot.transform.localRotation = Quaternion.Euler(0f, -48f, 0f);
+                rigRoot.transform.localScale = Vector3.one * 0.68f;
 
-            // Gantry & Hidrolik Matkap Kolu
-            MeshPart("GantryPostL", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(-0.34f, 0.92f, -0.32f), new Vector3(12f, 0f, 0f), new Vector3(0.16f, 1.24f, 0.16f), m["SlateNavy"]);
-            MeshPart("GantryPostR", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3( 0.24f, 0.92f, -0.32f), new Vector3(12f, 0f, 0f), new Vector3(0.16f, 1.24f, 0.16f), m["SlateNavy"]);
-
-            var drillArm = new GameObject("DrillArmPivot");
-            drillArm.transform.SetParent(rigRoot.transform, false);
-            drillArm.transform.localPosition = new Vector3(-0.08f, 1.18f, -0.44f);
-            drillArm.transform.localRotation = Quaternion.Euler(28f, 0f, 0f);
-
-            MeshPart("DrillSleeve", meshes["BevelBox_Unit"], drillArm.transform, Vector3.zero, Vector3.zero, new Vector3(0.42f, 0.44f, 0.42f), m["AlloySilver"]);
-
-            var drillHead = new GameObject("DrillAugerHead");
-            drillHead.transform.SetParent(drillArm.transform, false);
-            drillHead.transform.localPosition = new Vector3(0f, -0.38f, 0f);
-            Prim("AugerShaft", PrimitiveType.Cylinder, drillHead.transform, Vector3.zero, Vector3.zero, new Vector3(0.24f, 0.34f, 0.24f), m["SlateTrim"]);
-            MeshPart("AugerFinA", meshes["BevelBox_Flat"], drillHead.transform, new Vector3(0f, -0.05f, 0f), new Vector3(0f, 0f, 22f), new Vector3(0.44f, 0.08f, 0.14f), m["AlloySilver"]);
-            MeshPart("AugerFinB", meshes["BevelBox_Flat"], drillHead.transform, new Vector3(0f, -0.18f, 0f), new Vector3(0f, 90f, 22f), new Vector3(0.36f, 0.08f, 0.14f), m["AlloySilver"]);
-            Prim("PlasmaDrillTip", PrimitiveType.Sphere, drillHead.transform, new Vector3(0f, -0.36f, 0f), Vector3.zero, new Vector3(0.26f, 0.28f, 0.26f), m["GlowOrange"]);
-
-            // Durum Feneri Direği
-            MeshPart("BeaconPole", meshes["BevelBox_Flat"], rigRoot.transform, new Vector3(0.36f, 1.38f, 0.34f), Vector3.zero, new Vector3(0.09f, 0.62f, 0.09f), m["SlateNavy"]);
-            GameObject beaconGlow = Prim("BeaconGlow", PrimitiveType.Sphere, rigRoot.transform, new Vector3(0.36f, 1.72f, 0.34f), Vector3.zero, new Vector3(0.22f, 0.22f, 0.22f), crystalMat);
+                drillArm    = FindDeepChild(rigRoot.transform, "DrillCarriagePivot");
+                drillHead   = FindDeepChild(rigRoot.transform, "DrillAugerSpinPivot");
+                beaconGlow  = FindDeepChild(rigRoot.transform, "TopBeaconPivot");
+                pulleyLeft  = FindDeepChild(rigRoot.transform, "DrillPulleyLeftPivot");
+                pulleyRight = FindDeepChild(rigRoot.transform, "DrillPulleyRightPivot");
+                useBlenderAxes = true;
+            }
+            else
+            {
+                rigRoot = new GameObject("ExcavatorRig");
+                rigRoot.transform.SetParent(mine.transform, false);
+                rigRoot.transform.localPosition = new Vector3(0.68f, 0.16f, -0.44f);
+                rigRoot.transform.localRotation = Quaternion.Euler(0f, -34f, 0f);
+            }
 
             // 4. Kilitli Maden Enerji Bariyeri (Kilidi açılana kadar madenin kazılamayacağını 3D olarak gösterir!)
             var lockBarrierRoot = new GameObject("LockedBarrierVisual");
@@ -1533,15 +1533,18 @@ namespace AstroCore.EditorTools
             // Başlangıçta hazır otomatik kazıcı kapalıdır; oyuncu yapı olarak kurduğunda açılır ve dönmeye başlar!
             double rigBuildCost = oreVariant == 0 ? 500d : (oreVariant == 1 ? 950d : 1200d);
             rigRoot.SetActive(false);
-            mine.ConfigureVisualAnimators(drillHead.transform, drillArm.transform, beaconGlow.transform, rigRoot, startAutomated: false, buildCost: rigBuildCost);
+            mine.ConfigureVisualAnimators(drillHead, drillArm, beaconGlow, rigRoot, startAutomated: false, buildCost: rigBuildCost, pulleyLeft: pulleyLeft, pulleyRight: pulleyRight, blenderAxes: useBlenderAxes);
 
             var mineSo = new SerializedObject(mine);
             mineSo.FindProperty("hasAutomatedRig").boolValue = false;
             mineSo.FindProperty("rigBuildCostCredits").doubleValue = rigBuildCost;
             mineSo.FindProperty("automatedRigVisualRoot").objectReferenceValue = rigRoot;
-            mineSo.FindProperty("drillHeadTransform").objectReferenceValue = drillHead.transform;
-            mineSo.FindProperty("drillArmTransform").objectReferenceValue = drillArm.transform;
-            mineSo.FindProperty("beaconGlowTransform").objectReferenceValue = beaconGlow.transform;
+            mineSo.FindProperty("drillHeadTransform").objectReferenceValue = drillHead;
+            mineSo.FindProperty("drillArmTransform").objectReferenceValue = drillArm;
+            mineSo.FindProperty("beaconGlowTransform").objectReferenceValue = beaconGlow;
+            mineSo.FindProperty("drillPulleyLeftTransform").objectReferenceValue = pulleyLeft;
+            mineSo.FindProperty("drillPulleyRightTransform").objectReferenceValue = pulleyRight;
+            mineSo.FindProperty("useBlenderAutoMinerAxes").boolValue = useBlenderAxes;
             mineSo.ApplyModifiedPropertiesWithoutUndo();
 
             EnsureBoxCollider(mine.gameObject, new Vector3(0f, 1.0f, 0f), new Vector3(3.3f, 2.2f, 3.3f));
@@ -1613,6 +1616,117 @@ namespace AstroCore.EditorTools
 
         private const string BlenderDroneFbxPath = "Assets/_Game/Art/Models/Drones/AstroDrone_Blender.fbx";
         private const string BlenderDroneMatDir = "Assets/_Game/Art/Materials/Drones/BlenderDrone";
+        private const string BlenderAutoMinerFbxPath = "Assets/_Game/Art/Models/Buildings/AutoMiner_Blender.fbx";
+        private const string BlenderAutoMinerMatDir = "Assets/_Game/Art/Materials/Buildings/AutoMiner";
+        private const string BlenderAutoMinerPrefabPath = "Assets/_Game/Prefabs/Buildings/Prefab_AutoMinerRig.prefab";
+        private static GameObject cachedAutoMinerPrefab;
+
+        private static Dictionary<string, Material> EnsureBlenderAutoMinerMaterials()
+        {
+            EnsureFolder("Assets/_Game/Art/Materials");
+            EnsureFolder("Assets/_Game/Art/Materials/Buildings");
+            EnsureFolder(BlenderAutoMinerMatDir);
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            // otomasyon_miner.blend dosyasındaki 12 orijinal Blender materyalinin 1:1 URP karşılıkları
+            var specs = new (string name, Color baseCol, float metallic, float roughness, Color emission, float emissionStrength, bool transparent)[]
+            {
+                ("Armor_Gray",     new Color(0.24f, 0.27f, 0.32f, 1f), 0.76f, 0.46f, Color.black, 0.0f, false),
+                ("Black_Metal",    new Color(0.045f, 0.052f, 0.062f, 1f), 0.90f, 0.46f, Color.black, 0.0f, false),
+                ("Dark_Metal",     new Color(0.095f, 0.112f, 0.138f, 1f), 0.88f, 0.45f, Color.black, 0.0f, false),
+                ("Light_Metal",    new Color(0.44f, 0.47f, 0.52f, 1f), 0.92f, 0.42f, Color.black, 0.0f, false),
+                ("Chrome_Rod",     new Color(0.80f, 0.83f, 0.88f, 1f), 0.98f, 0.22f, Color.black, 0.0f, false),
+                ("Orange_Warning", new Color(0.94f, 0.37f, 0.03f, 1f), 0.32f, 0.45f, Color.black, 0.0f, false),
+                ("Red_Cable",      new Color(0.68f, 0.12f, 0.08f, 1f), 0.12f, 0.48f, Color.black, 0.0f, false),
+                ("Rock_Mat",       new Color(0.34f, 0.22f, 0.15f, 1f), 0.05f, 0.72f, Color.black, 0.0f, false),
+                ("Amber_Beacon",   new Color(1.00f, 0.56f, 0.06f, 1f), 0.05f, 0.12f, new Color(1.00f, 0.56f, 0.06f), 3.6f, false),
+                ("Cyan_Light",     new Color(0.06f, 0.88f, 1.00f, 1f), 0.05f, 0.12f, new Color(0.06f, 0.88f, 1.00f), 3.4f, false),
+                ("Thermal_Orange", new Color(1.00f, 0.42f, 0.04f, 1f), 0.05f, 0.12f, new Color(1.00f, 0.42f, 0.04f), 4.2f, false),
+                ("Glass_Tube",     new Color(0.14f, 0.76f, 0.94f, 0.32f), 0.05f, 0.05f, new Color(0.06f, 0.34f, 0.44f), 0.5f, true),
+            };
+
+            var dict = new Dictionary<string, Material>(specs.Length);
+            foreach (var s in specs)
+            {
+                string path = $"{BlenderAutoMinerMatDir}/{s.name}.mat";
+                Material mat = LoadOrCreateMat(path, lit);
+                float smoothness = Mathf.Clamp01(1f - s.roughness);
+
+                if (s.transparent)
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                    if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+                    if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                    if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+                    if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 0);
+                    mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.renderQueue = (int)RenderQueue.Transparent;
+                }
+                else
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+                    if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+                    mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.renderQueue = (int)RenderQueue.Geometry;
+                }
+
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", s.baseCol);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", s.baseCol);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", s.metallic);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+
+                if (s.emissionStrength > 0.01f)
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", s.emission * s.emissionStrength);
+                }
+                else
+                {
+                    mat.DisableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.black);
+                }
+
+                EditorUtility.SetDirty(mat);
+                dict[s.name] = mat;
+            }
+            return dict;
+        }
+
+        private static GameObject EnsureBlenderAutoMinerPrefab()
+        {
+            if (cachedAutoMinerPrefab != null) return cachedAutoMinerPrefab;
+
+            EnsureFolder("Assets/_Game/Prefabs");
+            EnsureFolder("Assets/_Game/Prefabs/Buildings");
+
+            AssetDatabase.ImportAsset(BlenderAutoMinerFbxPath, ImportAssetOptions.ForceUpdate);
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(BlenderAutoMinerFbxPath);
+            if (fbx == null)
+            {
+                Debug.LogError($"[ColonyWorldVisualBuilder] Blender otomatik kazıcı modeli bulunamadı: {BlenderAutoMinerFbxPath}");
+                return null;
+            }
+
+            Dictionary<string, Material> mMats = EnsureBlenderAutoMinerMaterials();
+
+            var root = new GameObject("Prefab_AutoMinerRig");
+            var modelInst = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            modelInst.name = "AutoMinerModel";
+            modelInst.transform.SetParent(root.transform, false);
+            // (-90, 0, 0) dönüşü Blender Z-yukarı / -Y-matkap eksenini Unity +Y-yukarı / +Z-ileri eksenine tam oturtur
+            modelInst.transform.localPosition = Vector3.zero;
+            modelInst.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            modelInst.transform.localScale = Vector3.one;
+
+            ApplyBlenderMaterialsRecursively(modelInst.transform, mMats);
+
+            cachedAutoMinerPrefab = PrefabUtility.SaveAsPrefabAsset(root, BlenderAutoMinerPrefabPath);
+            Object.DestroyImmediate(root);
+            return cachedAutoMinerPrefab;
+        }
 
         private static Dictionary<string, Material> EnsureBlenderDroneMaterials()
         {
