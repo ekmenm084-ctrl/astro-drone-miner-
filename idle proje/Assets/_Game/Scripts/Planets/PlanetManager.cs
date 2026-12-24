@@ -149,8 +149,12 @@ namespace AstroCore.Planets
             PlanetConfigSO cfg = ActivePlanet;
             if (cfg == null) return;
 
+            double charMult = Characters.CharacterManager.Instance != null ? Characters.CharacterManager.Instance.PlanetProgressMultiplier : 1d;
+            double researchMult = Progression.ResearchManager.Instance != null ? Progression.ResearchManager.Instance.PlanetProgressMultiplier : 1d;
+            double effectiveOre = oreUnits * charMult * researchMult;
+
             bool wasCompleted = prog.isCompleted;
-            prog.minedTotal = System.Math.Min(cfg.completionTargetOre, prog.minedTotal + oreUnits);
+            prog.minedTotal = System.Math.Min(cfg.completionTargetOre, prog.minedTotal + effectiveOre);
             float ratio = GetCompletionRatio(activePlanetId);
 
             if (!wasCompleted && ratio >= 1f)

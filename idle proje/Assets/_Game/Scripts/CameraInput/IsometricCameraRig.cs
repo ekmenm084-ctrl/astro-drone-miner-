@@ -474,6 +474,7 @@ namespace AstroCore.CameraInput
             if (cursorTempUnlocked) return false;
             if (UIManager.Instance != null && UIManager.Instance.CurrentScreen != UIScreenType.GameplayHUD) return false;
             if (BackpackInventoryModalUI.Instance != null && BackpackInventoryModalUI.Instance.IsOpen) return false;
+            if (TechTreeModalUI.Instance != null && TechTreeModalUI.Instance.IsOpen) return false;
             if (BuildingInteractionSheetView.Instance != null && BuildingInteractionSheetView.Instance.IsCardVisible) return false;
             return true;
         }

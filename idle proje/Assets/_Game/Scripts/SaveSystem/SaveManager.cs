@@ -6,6 +6,7 @@ using AstroCore.Characters;
 using AstroCore.Core;
 using AstroCore.Economy;
 using AstroCore.Planets;
+using AstroCore.Progression;
 using AstroCore.Rewards;
 using UnityEngine;
 
@@ -26,7 +27,7 @@ namespace AstroCore.SaveSystem
     [Serializable]
     public sealed class GameSaveData
     {
-        public int saveVersion = 5;
+        public int saveVersion = 6;
         public long lastSaveUtcTicks;
 
         // Ekonomi
@@ -55,6 +56,10 @@ namespace AstroCore.SaveSystem
         public double depotIronOre;
         public double depotSulfurOre;
 
+        // AR-GE Araştırmaları ve Görev Zinciri
+        public int[] researchLevels = new int[6];
+        public int currentMissionIndex;
+
         // Gezegen İlerlemesi ve Seçili 3D Karakter
         public string activePlanetId = "DESERT-01";
         public string selectedCharacterId = "Commander";
@@ -75,7 +80,7 @@ namespace AstroCore.SaveSystem
     {
         public static SaveManager Instance { get; private set; }
 
-        private const int CurrentSaveVersion = 5;
+        private const int CurrentSaveVersion = 6;
         private const string SaveFileName = "astrocore_save.json";
         private const float AutoSaveIntervalSeconds = 20f;
 
@@ -175,6 +180,16 @@ namespace AstroCore.SaveSystem
                 data.lastDailyClaimDateUtc = RewardService.Instance.LastClaimDateUtc;
             }
 
+            if (ResearchManager.Instance != null)
+            {
+                data.researchLevels = ResearchManager.Instance.ExportLevels();
+            }
+
+            if (MissionManager.Instance != null)
+            {
+                data.currentMissionIndex = MissionManager.Instance.CurrentMissionIndex;
+            }
+
             try
             {
                 string json = JsonUtility.ToJson(data, prettyPrint: true);
@@ -238,6 +253,16 @@ namespace AstroCore.SaveSystem
                 if (RewardService.Instance != null)
                 {
                     RewardService.Instance.RestoreDailyState(data.dailyClaimedCount, data.lastDailyClaimDateUtc);
+                }
+
+                if (ResearchManager.Instance != null)
+                {
+                    ResearchManager.Instance.RestoreLevels(data.researchLevels);
+                }
+
+                if (MissionManager.Instance != null)
+                {
+                    MissionManager.Instance.RestoreMissionIndex(data.currentMissionIndex);
                 }
 
                 if (data.settings != null)
@@ -317,6 +342,16 @@ namespace AstroCore.SaveSystem
             if (PlanetManager.Instance != null)
             {
                 PlanetManager.Instance.ResetAllProgress();
+            }
+
+            if (ResearchManager.Instance != null)
+            {
+                ResearchManager.Instance.ResetAllResearch();
+            }
+
+            if (MissionManager.Instance != null)
+            {
+                MissionManager.Instance.ResetMissions();
             }
 
             if (UpgradeManager.Instance != null)

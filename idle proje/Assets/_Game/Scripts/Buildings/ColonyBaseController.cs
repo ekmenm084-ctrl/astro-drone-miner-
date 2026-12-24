@@ -3,6 +3,7 @@ using AstroCore.CameraInput;
 using AstroCore.Characters;
 using AstroCore.Core;
 using AstroCore.Economy;
+using AstroCore.Progression;
 using AstroCore.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -104,7 +105,24 @@ namespace AstroCore.Buildings
         public double CarriedIronOre => carriedIronOre;
         public double CarriedSulfurOre => carriedSulfurOre;
         public double CarriedPlayerOre => carriedCopperOre + carriedIronOre + carriedSulfurOre;
-        public double MaxPlayerCarryOre => 40d + (siloStorageLevel - 1) * 20d;
+        public double MaxPlayerCarryOre
+        {
+            get
+            {
+                double researchBonus = ResearchManager.Instance != null ? ResearchManager.Instance.BonusBackpackCapacity : 0d;
+                double charMult = CharacterManager.Instance != null ? CharacterManager.Instance.BackpackCapacityMultiplier : 1d;
+                return Math.Round((40d + (siloStorageLevel - 1) * 20d + researchBonus) * charMult);
+            }
+        }
+        public double EffectiveCreditSellMultiplier
+        {
+            get
+            {
+                double charMult = CharacterManager.Instance != null ? CharacterManager.Instance.CreditIncomeMultiplier : 1d;
+                double researchMult = ResearchManager.Instance != null ? ResearchManager.Instance.CreditSellMultiplier : 1d;
+                return charMult * researchMult;
+            }
+        }
         public bool IsBackpackFull => CarriedPlayerOre >= MaxPlayerCarryOre - 0.01d;
         public float BackpackFillRatio => Mathf.Clamp01((float)(CarriedPlayerOre / Math.Max(1d, MaxPlayerCarryOre)));
         public const double CopperCreditValue = 3d;
@@ -115,8 +133,8 @@ namespace AstroCore.Buildings
         public double StoredIronOre => storedIronOre;
         public double StoredSulfurOre => storedSulfurOre;
         public double StoredBaseOre => storedCopperOre + storedIronOre + storedSulfurOre;
-        public double EstimatedBackpackSellCredits => Math.Round(carriedCopperOre * CopperCreditValue + carriedIronOre * IronCreditValue + carriedSulfurOre * SulfurCreditValue);
-        public double EstimatedSiloSellCredits => Math.Round(storedCopperOre * CopperCreditValue + storedIronOre * IronCreditValue + storedSulfurOre * SulfurCreditValue);
+        public double EstimatedBackpackSellCredits => Math.Round((carriedCopperOre * CopperCreditValue + carriedIronOre * IronCreditValue + carriedSulfurOre * SulfurCreditValue) * EffectiveCreditSellMultiplier);
+        public double EstimatedSiloSellCredits => Math.Round((storedCopperOre * CopperCreditValue + storedIronOre * IronCreditValue + storedSulfurOre * SulfurCreditValue) * EffectiveCreditSellMultiplier);
         public double TotalPlayerDepositedOre => totalPlayerDepositedOre;
         public double TotalPlayerSoldCredits => totalPlayerSoldCredits;
         public int TotalManualHits => totalManualHits;
@@ -709,10 +727,12 @@ namespace AstroCore.Buildings
             storedIronOre = 0d;
             storedSulfurOre = 0d;
 
-            double creditValue = Math.Max(3d, Math.Round(copper * CopperCreditValue + iron * IronCreditValue + sulfur * SulfurCreditValue));
-            double shardReward = Math.Floor(totalOre * 0.08d);
-            double goldReward = Math.Floor((iron + sulfur) * 0.08d);
-            double fuelReward = Math.Floor(sulfur * 0.10d);
+            double creditValue = Math.Max(3d, Math.Round((copper * CopperCreditValue + iron * IronCreditValue + sulfur * SulfurCreditValue) * EffectiveCreditSellMultiplier));
+            double sideMult = ResearchManager.Instance != null ? ResearchManager.Instance.SideCurrencyBonusMultiplier : 1d;
+            double shardCharMult = CharacterManager.Instance != null ? CharacterManager.Instance.CrystalShardMultiplier : 1d;
+            double shardReward = Math.Floor(totalOre * 0.08d * shardCharMult * sideMult);
+            double goldReward = Math.Floor((iron + sulfur) * 0.08d * sideMult);
+            double fuelReward = Math.Floor(sulfur * 0.10d * sideMult);
 
             EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(creditValue));
             if (shardReward >= 1d)

@@ -22,6 +22,24 @@ namespace AstroCore.Characters
         public string SelectedCharacterId => selectedCharacterId;
         public CharacterDefinitionSO SelectedCharacter => GetCharacter(selectedCharacterId);
 
+        // 6 Karakterin Gerçek Oynanış Pasif Bonusları
+        public double CreditIncomeMultiplier => selectedCharacterId == "Commander" ? 1.15d : 1.00d;
+        public float DroneSpeedMultiplier => selectedCharacterId == "Operator" ? 1.20f : 1.00f;
+        public double MiningYieldMultiplier => selectedCharacterId == "Miner" ? 1.25d : 1.00d;
+        public double PlanetProgressMultiplier => selectedCharacterId == "Scout" ? 1.20d : 1.00d;
+        public double CrystalShardMultiplier => selectedCharacterId == "Scientist" ? 1.25d : 1.00d;
+        public double BackpackCapacityMultiplier => selectedCharacterId == "Mechanic" ? 1.25d : 1.00d;
+
+        public string ActiveCharacterBonusText
+        {
+            get
+            {
+                CharacterDefinitionSO def = SelectedCharacter;
+                if (def != null) return $"{def.displayName} · {def.bonusDescription}";
+                return "COMMANDER · +%15 Tüm Maden Geliri";
+            }
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)

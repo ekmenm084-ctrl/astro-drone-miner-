@@ -758,6 +758,7 @@ namespace AstroCore.Characters
             if (Time.timeScale <= 0f) return;
             if (UIManager.Instance != null && UIManager.Instance.CurrentScreen != UIScreenType.GameplayHUD) return;
             if (BackpackInventoryModalUI.Instance != null && BackpackInventoryModalUI.Instance.IsOpen) return;
+            if (TechTreeModalUI.Instance != null && TechTreeModalUI.Instance.IsOpen) return;
 
             Pointer ptr = Pointer.current;
             if (ptr == null) return;
@@ -973,6 +974,11 @@ namespace AstroCore.Characters
                 return;
             }
             if (BuildingInteractionSheetView.Instance != null && BuildingInteractionSheetView.Instance.IsCardVisible)
+            {
+                fpPointerDownOutsideUi = false;
+                return;
+            }
+            if (TechTreeModalUI.Instance != null && TechTreeModalUI.Instance.IsOpen)
             {
                 fpPointerDownOutsideUi = false;
                 return;

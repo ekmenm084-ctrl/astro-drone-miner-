@@ -50,7 +50,8 @@ namespace AstroCore.Mining
                 float delayLeft = Mathf.Max(0f, regenerationDelaySeconds - timeSinceLastHit);
                 float targetIntegrity = maxIntegrity * minMineableRecoveryRatio;
                 float missing = Mathf.Max(0f, targetIntegrity - currentIntegrity);
-                float rate = Mathf.Max(0.1f, maxIntegrity * regenPercentPerSecond);
+                float regenMult = Progression.ResearchManager.Instance != null ? Progression.ResearchManager.Instance.VeinRegenSpeedMultiplier : 1f;
+                float rate = Mathf.Max(0.1f, maxIntegrity * regenPercentPerSecond * regenMult);
                 return delayLeft + (missing / rate);
             }
         }
@@ -123,7 +124,8 @@ namespace AstroCore.Mining
                 {
                     VeinDepletionStage prevStage = CurrentStage;
                     // Rezerv asla bir anda %100 olmaz; kademe kademe yavaşça dolar!
-                    float stepGain = maxIntegrity * regenPercentPerSecond * dt;
+                    float regenMult = Progression.ResearchManager.Instance != null ? Progression.ResearchManager.Instance.VeinRegenSpeedMultiplier : 1f;
+                    float stepGain = maxIntegrity * regenPercentPerSecond * regenMult * dt;
                     currentIntegrity = Mathf.Min(maxIntegrity, currentIntegrity + stepGain);
 
                     if (isLockedInRecovery && IntegrityRatio >= minMineableRecoveryRatio)

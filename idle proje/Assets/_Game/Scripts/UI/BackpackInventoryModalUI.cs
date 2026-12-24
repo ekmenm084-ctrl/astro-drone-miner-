@@ -217,12 +217,13 @@ namespace AstroCore.UI
             if (capacityFillRect != null) capacityFillRect.anchorMax = new Vector2(ratio, 1f);
             if (capacityFillImage != null) capacityFillImage.color = isFull ? FillFull : FillNormal;
 
+            double sellMult = baseCtrl != null ? baseCtrl.EffectiveCreditSellMultiplier : 1d;
             if (copperRowText != null)
-                copperRowText.text = $"<color=#CE926D>BAKIR KRİSTALİ: {copper:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#DFAA56>{System.Math.Round(copper * ColonyBaseController.CopperCreditValue):0} Kredi</color>";
+                copperRowText.text = $"<color=#CE926D>BAKIR KRİSTALİ: {copper:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#DFAA56>{System.Math.Round(copper * ColonyBaseController.CopperCreditValue * sellMult):0} Kredi</color>";
             if (ironRowText != null)
-                ironRowText.text = $"<color=#8DA8C2>DEMİR CEVHERİ: {iron:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#F3DC6B>{System.Math.Round(iron * ColonyBaseController.IronCreditValue):0} Kredi + Altın</color>";
+                ironRowText.text = $"<color=#8DA8C2>DEMİR CEVHERİ: {iron:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#F3DC6B>{System.Math.Round(iron * ColonyBaseController.IronCreditValue * sellMult):0} Kredi + Altın</color>";
             if (sulfurRowText != null)
-                sulfurRowText.text = $"<color=#F2CE42>SÜLFÜR KRİSTALİ: {sulfur:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#E8A938>{System.Math.Round(sulfur * ColonyBaseController.SulfurCreditValue):0} Kredi + Yakıt</color>";
+                sulfurRowText.text = $"<color=#F2CE42>SÜLFÜR KRİSTALİ: {sulfur:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#E8A938>{System.Math.Round(sulfur * ColonyBaseController.SulfurCreditValue * sellMult):0} Kredi + Yakıt</color>";
 
             if (summaryFooterText != null)
             {

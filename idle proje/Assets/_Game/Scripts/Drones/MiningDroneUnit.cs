@@ -139,6 +139,20 @@ namespace AstroCore.Drones
             SetCargoActive(false);
         }
 
+        private float EffectiveDroneSpeedMultiplier
+        {
+            get
+            {
+                float charMult = Characters.CharacterManager.Instance != null ? Characters.CharacterManager.Instance.DroneSpeedMultiplier : 1f;
+                float resMult = Progression.ResearchManager.Instance != null ? Progression.ResearchManager.Instance.DroneSpeedMultiplier : 1f;
+                return charMult * resMult;
+            }
+        }
+
+        private float EffectiveCruiseSpeed => cruiseSpeed * EffectiveDroneSpeedMultiplier;
+        private float EffectiveHarvestDuration => Mathf.Max(1.1f, harvestDurationSeconds / Mathf.Max(0.5f, EffectiveDroneSpeedMultiplier));
+        private double EffectiveHarvestBatchSize => harvestBatchSize + (Progression.ResearchManager.Instance != null ? Progression.ResearchManager.Instance.BonusDroneHarvestBatch : 0d);
+
         private void Awake()
         {
             CacheBasePoses();
@@ -229,7 +243,7 @@ namespace AstroCore.Drones
                     if (FlySphericalToward(mineWorkPos, dt, out turnBankTarget))
                     {
                         state = DroneState.HarvestAtMine;
-                        stateTimer = harvestDurationSeconds;
+                        stateTimer = EffectiveHarvestDuration;
                         SetBeamActive(true);
                     }
                     break;
@@ -248,7 +262,7 @@ namespace AstroCore.Drones
                     if (stateTimer <= 0f)
                     {
                         SetBeamActive(false);
-                        carriedOre = targetMine.HarvestForMiningDrone(harvestBatchSize);
+                        carriedOre = targetMine.HarvestForMiningDrone(EffectiveHarvestBatchSize);
                         SetCargoActive(carriedOre >= 1d);
                         state = DroneState.ReturnToDepot;
                     }
@@ -273,7 +287,7 @@ namespace AstroCore.Drones
 
             Vector3 instantVel = (transform.position - prevPos) / Mathf.Max(dt, 0.0001f);
             smoothedVelocity = Vector3.Lerp(smoothedVelocity, instantVel, 1f - Mathf.Exp(-7f * dt));
-            float speedNorm = Mathf.Clamp01(smoothedVelocity.magnitude / Mathf.Max(1f, cruiseSpeed));
+            float speedNorm = Mathf.Clamp01(smoothedVelocity.magnitude / Mathf.Max(1f, EffectiveCruiseSpeed));
 
             UpdateRealisticFlightAndMiningRig(dt, isFlying, isMining, speedNorm, turnBankTarget);
         }
@@ -301,7 +315,8 @@ namespace AstroCore.Drones
             Vector3 dir = toTarget / dist;
             // Hedefe yaklaşırken gerçekçi yumuşak frenleme
             float approachFactor = Mathf.Clamp01(dist / 10f);
-            float stepSpeed = Mathf.Lerp(cruiseSpeed * 0.35f, cruiseSpeed, approachFactor);
+            float effSpeed = EffectiveCruiseSpeed;
+            float stepSpeed = Mathf.Lerp(effSpeed * 0.35f, effSpeed, approachFactor);
             Vector3 nextPos = transform.position + dir * Mathf.Min(dist, stepSpeed * dt);
 
             Vector3 up = SphericalPlanetMath.GetSurfaceNormal(nextPos);

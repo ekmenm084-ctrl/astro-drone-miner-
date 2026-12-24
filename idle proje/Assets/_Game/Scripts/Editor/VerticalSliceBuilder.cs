@@ -8,6 +8,7 @@ using AstroCore.Drones;
 using AstroCore.Economy;
 using AstroCore.Mining;
 using AstroCore.Planets;
+using AstroCore.Progression;
 using AstroCore.Rewards;
 using AstroCore.SaveSystem;
 using AstroCore.UI;
@@ -390,6 +391,12 @@ namespace AstroCore.EditorTools
 
             var saveMgr = EnsureManager<SaveManager>(coreRoot, "SaveManager");
             EditorUtility.SetDirty(saveMgr);
+
+            var researchMgr = EnsureManager<ResearchManager>(coreRoot, "ResearchManager");
+            EditorUtility.SetDirty(researchMgr);
+
+            var missionMgr = EnsureManager<MissionManager>(coreRoot, "MissionManager");
+            EditorUtility.SetDirty(missionMgr);
         }
 
         private static void EnsureMiningDepletionComponents(Scene scene)
@@ -653,6 +660,7 @@ namespace AstroCore.EditorTools
             BuildBuildingInteractionSheet(parent, sprites);
             BuildBaseDoorPromptUI(parent, sprites);
             BuildBackpackInventoryUI(parent);
+            BuildTechTreeUI(parent);
         }
 
         private static void BuildGalaxyMapPanel(Transform parent, GalaxyMapView view, List<PlanetConfigSO> planets, Dictionary<string, Sprite> sprites)
@@ -1997,11 +2005,21 @@ namespace AstroCore.EditorTools
             pRt.anchorMax = new Vector2(0f, 1f);
             pRt.pivot = new Vector2(0f, 1f);
             pRt.anchoredPosition = new Vector2(24f, -118f);
-            pRt.sizeDelta = new Vector2(410f, 114f);
+            pRt.sizeDelta = new Vector2(456f, 118f);
 
             var bgImg = panelGo.AddComponent<UnityEngine.UI.Image>();
             bgImg.color = new Color(0.03f, 0.09f, 0.18f, 0.84f);
-            bgImg.raycastTarget = false;
+            bgImg.raycastTarget = true;
+
+            var claimBtn = panelGo.AddComponent<UnityEngine.UI.Button>();
+            claimBtn.targetGraphic = bgImg;
+            var ccb = claimBtn.colors;
+            ccb.normalColor = Color.white;
+            ccb.highlightedColor = new Color(1.08f, 1.12f, 1.08f, 1f);
+            ccb.pressedColor = new Color(0.86f, 0.94f, 0.86f, 1f);
+            ccb.disabledColor = Color.white;
+            claimBtn.colors = ccb;
+            claimBtn.interactable = false;
 
             var accent = new GameObject("LeftNeonStrip");
             accent.transform.SetParent(panelGo.transform, false);
@@ -2085,7 +2103,7 @@ namespace AstroCore.EditorTools
             tLbl.fontStyle = FontStyles.Bold;
 
             var progHud = panelGo.AddComponent<Stage1ProgressionHUD>();
-            progHud.WireReferences(packTxt, fRt, fImg, stageHdr, objTxt, toastGo, tGroup, tLbl);
+            progHud.WireReferences(packTxt, fRt, fImg, stageHdr, objTxt, toastGo, tGroup, tLbl, claimBtn, bgImg);
         }
 
         private static void BuildBackpackInventoryUI(Transform hudParent)
@@ -2301,6 +2319,255 @@ namespace AstroCore.EditorTools
             sellLbl.color = new Color(0.43f, 0.91f, 0.96f, 1f);
 
             ui.WireReferences(openBtn, borderImg, badgeTxt, modalOverlay, closeBtn, capHeader, cfRt, cfImg, copperRow, ironRow, sulfurRow, footerTxt, sellBtn, sellLbl, sellBorderImg, sellFillImg);
+        }
+
+        private static void BuildTechTreeUI(Transform hudParent)
+        {
+            var ctrlGo = new GameObject("TechTreeController");
+            ctrlGo.transform.SetParent(hudParent, false);
+            var ctrlRt = ctrlGo.AddComponent<RectTransform>();
+            ctrlRt.anchorMin = Vector2.zero;
+            ctrlRt.anchorMax = Vector2.one;
+            ctrlRt.offsetMin = Vector2.zero;
+            ctrlRt.offsetMax = Vector2.zero;
+
+            var ui = ctrlGo.AddComponent<TechTreeModalUI>();
+
+            Sprite rounded14 = CreateRoundedRectSprite("Hud_ModernCard_R14", 14);
+            Sprite rounded10 = CreateRoundedRectSprite("Hud_ModernBtn_R10", 10);
+            Sprite rounded6  = CreateRoundedRectSprite("Hud_ModernPill_R6", 6);
+
+            // 1. Alt Envanter Barının Hemen Solunda Simetrik "AR-GE [T]" Butonu (Sağdaki ÇANTA [B] ile tam simetrik!)
+            var btnGo = new GameObject("TechTreeHudButton");
+            btnGo.transform.SetParent(ctrlGo.transform, false);
+            var bRt = btnGo.AddComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(0.5f, 0f);
+            bRt.anchorMax = new Vector2(0.5f, 0f);
+            bRt.pivot = new Vector2(0.5f, 0f);
+            bRt.anchoredPosition = new Vector2(-276f, 22f);
+            bRt.sizeDelta = new Vector2(124f, 106f);
+
+            var borderImg = btnGo.AddComponent<UnityEngine.UI.Image>();
+            borderImg.sprite = rounded10;
+            borderImg.type = UnityEngine.UI.Image.Type.Sliced;
+            borderImg.color = new Color(0.20f, 0.38f, 0.48f, 0.96f);
+            borderImg.raycastTarget = true;
+
+            var openBtn = btnGo.AddComponent<UnityEngine.UI.Button>();
+            openBtn.targetGraphic = borderImg;
+
+            var innerGo = new GameObject("Inner");
+            innerGo.transform.SetParent(btnGo.transform, false);
+            var inRt = innerGo.AddComponent<RectTransform>();
+            inRt.anchorMin = Vector2.zero;
+            inRt.anchorMax = Vector2.one;
+            inRt.offsetMin = new Vector2(2f, 2f);
+            inRt.offsetMax = new Vector2(-2f, -2f);
+            var inImg = innerGo.AddComponent<UnityEngine.UI.Image>();
+            inImg.sprite = rounded10;
+            inImg.type = UnityEngine.UI.Image.Type.Sliced;
+            inImg.color = new Color(0.055f, 0.088f, 0.128f, 0.96f);
+            inImg.raycastTarget = false;
+
+            TMP_Text btnTitle = CreateLabel(
+                "Title", innerGo.transform, "AR-GE [T]",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -12f), new Vector2(-8f, 24f),
+                15, TextAlignmentOptions.Center);
+            btnTitle.fontStyle = FontStyles.Bold;
+            btnTitle.color = new Color(0.36f, 0.96f, 0.72f, 1f);
+
+            TMP_Text badgeTxt = CreateLabel(
+                "Badge", innerGo.transform, "0 / 30",
+                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -12f), new Vector2(-10f, -34f),
+                19, TextAlignmentOptions.Center);
+            badgeTxt.fontStyle = FontStyles.Bold;
+            badgeTxt.color = Color.white;
+
+            // 2. Modern Koyu Bilim-Kurgu AR-GE Modal Penceresi
+            var modalOverlay = new GameObject("TechTreeModalOverlay");
+            modalOverlay.transform.SetParent(ctrlGo.transform, false);
+            var moRt = modalOverlay.AddComponent<RectTransform>();
+            moRt.anchorMin = Vector2.zero;
+            moRt.anchorMax = Vector2.one;
+            moRt.offsetMin = Vector2.zero;
+            moRt.offsetMax = Vector2.zero;
+            var moBg = modalOverlay.AddComponent<UnityEngine.UI.Image>();
+            moBg.color = new Color(0.02f, 0.04f, 0.08f, 0.74f);
+            moBg.raycastTarget = true;
+
+            var winGo = new GameObject("TechTreeWindow");
+            winGo.transform.SetParent(modalOverlay.transform, false);
+            var wRt = winGo.AddComponent<RectTransform>();
+            wRt.anchorMin = new Vector2(0.5f, 0.5f);
+            wRt.anchorMax = new Vector2(0.5f, 0.5f);
+            wRt.pivot = new Vector2(0.5f, 0.5f);
+            wRt.anchoredPosition = Vector2.zero;
+            wRt.sizeDelta = new Vector2(920f, 610f);
+
+            var winBorder = winGo.AddComponent<UnityEngine.UI.Image>();
+            winBorder.sprite = rounded14;
+            winBorder.type = UnityEngine.UI.Image.Type.Sliced;
+            winBorder.color = new Color(0.20f, 0.44f, 0.56f, 0.98f);
+
+            var winBody = new GameObject("Body");
+            winBody.transform.SetParent(winGo.transform, false);
+            var wbRt = winBody.AddComponent<RectTransform>();
+            wbRt.anchorMin = Vector2.zero;
+            wbRt.anchorMax = Vector2.one;
+            wbRt.offsetMin = new Vector2(2f, 2f);
+            wbRt.offsetMax = new Vector2(-2f, -2f);
+            var wbImg = winBody.AddComponent<UnityEngine.UI.Image>();
+            wbImg.sprite = rounded14;
+            wbImg.type = UnityEngine.UI.Image.Type.Sliced;
+            wbImg.color = new Color(0.045f, 0.078f, 0.122f, 0.98f);
+
+            TMP_Text hdr = CreateLabel(
+                "ModalHeader", winBody.transform, "TEKNOLOJİ & ARAŞTIRMA AĞACI (AR-GE)",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(28f, -20f), new Vector2(-110f, 36f),
+                27, TextAlignmentOptions.Left);
+            hdr.fontStyle = FontStyles.Bold;
+            hdr.color = new Color(0.97f, 0.98f, 1.00f, 1f);
+
+            var closeGo = new GameObject("CloseButton");
+            closeGo.transform.SetParent(winBody.transform, false);
+            var cRt = closeGo.AddComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(1f, 1f);
+            cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(1f, 1f);
+            cRt.anchoredPosition = new Vector2(-22f, -18f);
+            cRt.sizeDelta = new Vector2(44f, 44f);
+            var cImg = closeGo.AddComponent<UnityEngine.UI.Image>();
+            cImg.sprite = rounded6;
+            cImg.type = UnityEngine.UI.Image.Type.Sliced;
+            cImg.color = new Color(0.76f, 0.24f, 0.25f, 1f);
+            var closeBtn = closeGo.AddComponent<UnityEngine.UI.Button>();
+            closeBtn.targetGraphic = cImg;
+            TMP_Text cTxt = CreateLabel("X", closeGo.transform, "X", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, 20, TextAlignmentOptions.Center);
+            cTxt.fontStyle = FontStyles.Bold;
+            cTxt.color = Color.white;
+
+            TMP_Text passiveTxt = CreateLabel(
+                "CharacterPassiveText", winBody.transform, "AKTİF KARAKTER PASİFİ: Komutan (+%15 Kredi Geliri)",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(28f, -64f), new Vector2(-56f, 24f),
+                17, TextAlignmentOptions.Left);
+            passiveTxt.fontStyle = FontStyles.Bold;
+            passiveTxt.color = new Color(0.84f, 0.92f, 0.98f, 1f);
+
+            TMP_Text balTxt = CreateLabel(
+                "CurrencyBalancesText", winBody.transform, "KRİSTAL: 0  |  ALTIN: 0  |  YAKIT: 0",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(28f, -92f), new Vector2(-56f, 24f),
+                17, TextAlignmentOptions.Left);
+            balTxt.fontStyle = FontStyles.Bold;
+            balTxt.color = Color.white;
+
+            // 2 Sütun x 3 Satır = 6 Kalıcı Araştırma Kartı
+            var slots = new TechTreeModalUI.NodeCardSlot[ResearchManager.NodeCount];
+            const float cardW = 418f;
+            const float cardH = 136f;
+            const float colGap = 24f;
+            const float rowGap = 16f;
+            const float startX = 28f;
+            const float startY = -132f;
+
+            for (int i = 0; i < ResearchManager.NodeCount; i++)
+            {
+                int col = i % 2;
+                int row = i / 2;
+                ResearchNodeInfo info = ResearchManager.Nodes[i];
+
+                var cardGo = new GameObject($"ResearchCard_{i}_{info.Id}");
+                cardGo.transform.SetParent(winBody.transform, false);
+                var crRt = cardGo.AddComponent<RectTransform>();
+                crRt.anchorMin = new Vector2(0f, 1f);
+                crRt.anchorMax = new Vector2(0f, 1f);
+                crRt.pivot = new Vector2(0f, 1f);
+                crRt.anchoredPosition = new Vector2(startX + col * (cardW + colGap), startY - row * (cardH + rowGap));
+                crRt.sizeDelta = new Vector2(cardW, cardH);
+
+                var cardBg = cardGo.AddComponent<UnityEngine.UI.Image>();
+                cardBg.sprite = rounded10;
+                cardBg.type = UnityEngine.UI.Image.Type.Sliced;
+                cardBg.color = new Color(0.084f, 0.130f, 0.184f, 0.97f);
+                cardBg.raycastTarget = false;
+
+                var accentGo = new GameObject("AccentBar");
+                accentGo.transform.SetParent(cardGo.transform, false);
+                var accRt = accentGo.AddComponent<RectTransform>();
+                accRt.anchorMin = new Vector2(0f, 0f);
+                accRt.anchorMax = new Vector2(0f, 1f);
+                accRt.pivot = new Vector2(0f, 0.5f);
+                accRt.anchoredPosition = Vector2.zero;
+                accRt.sizeDelta = new Vector2(8f, 0f);
+                var accImg = accentGo.AddComponent<UnityEngine.UI.Image>();
+                accImg.sprite = rounded6;
+                accImg.type = UnityEngine.UI.Image.Type.Sliced;
+                accImg.color = info.AccentColor;
+                accImg.raycastTarget = false;
+
+                TMP_Text titleTxt = CreateLabel(
+                    "Title", cardGo.transform, info.Title,
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                    new Vector2(18f, -10f), new Vector2(-106f, 26f),
+                    17, TextAlignmentOptions.Left);
+                titleTxt.fontStyle = FontStyles.Bold;
+                titleTxt.color = Color.white;
+
+                TMP_Text lvlTxt = CreateLabel(
+                    "Level", cardGo.transform, $"SV. 0/{info.MaxLevel}",
+                    new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                    new Vector2(-14f, -10f), new Vector2(84f, 26f),
+                    16, TextAlignmentOptions.Right);
+                lvlTxt.fontStyle = FontStyles.Bold;
+                lvlTxt.color = info.AccentColor;
+
+                TMP_Text effTxt = CreateLabel(
+                    "Effect", cardGo.transform, info.EffectSummary,
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                    new Vector2(18f, -40f), new Vector2(-30f, 24f),
+                    15, TextAlignmentOptions.Left);
+                effTxt.color = new Color(0.78f, 0.88f, 0.96f, 0.96f);
+
+                var actGo = new GameObject("ResearchBtn");
+                actGo.transform.SetParent(cardGo.transform, false);
+                var actRt = actGo.AddComponent<RectTransform>();
+                actRt.anchorMin = new Vector2(0f, 0f);
+                actRt.anchorMax = new Vector2(1f, 0f);
+                actRt.pivot = new Vector2(0.5f, 0f);
+                actRt.anchoredPosition = new Vector2(4f, 12f);
+                actRt.sizeDelta = new Vector2(-34f, 44f);
+                var actBg = actGo.AddComponent<UnityEngine.UI.Image>();
+                actBg.sprite = rounded6;
+                actBg.type = UnityEngine.UI.Image.Type.Sliced;
+                actBg.color = new Color(0.11f, 0.17f, 0.24f, 0.96f);
+                var actBtn = actGo.AddComponent<UnityEngine.UI.Button>();
+                actBtn.targetGraphic = actBg;
+
+                TMP_Text actLbl = CreateLabel(
+                    "Label", actGo.transform, "ARAŞTIR",
+                    Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                    Vector2.zero, new Vector2(-12f, -4f),
+                    16, TextAlignmentOptions.Center);
+                actLbl.fontStyle = FontStyles.Bold;
+                actLbl.color = Color.white;
+
+                slots[i] = new TechTreeModalUI.NodeCardSlot
+                {
+                    titleText = titleTxt,
+                    levelText = lvlTxt,
+                    effectText = effTxt,
+                    actionButton = actBtn,
+                    actionButtonBg = actBg,
+                    actionLabel = actLbl,
+                    accentBar = accImg
+                };
+            }
+
+            ui.WireReferences(openBtn, borderImg, badgeTxt, modalOverlay, closeBtn, passiveTxt, balTxt, slots);
         }
 
         private static TMP_Text CreateInventoryItemRow(Transform parent, string name, float yOffset, Sprite roundedSprite, Color leftBarColor)

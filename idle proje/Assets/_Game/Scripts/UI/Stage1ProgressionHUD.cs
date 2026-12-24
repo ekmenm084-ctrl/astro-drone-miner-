@@ -1,8 +1,11 @@
 using AstroCore.Buildings;
 using AstroCore.Core;
 using AstroCore.Economy;
+using AstroCore.Progression;
+using AstroCore.SaveSystem;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace AstroCore.UI
@@ -21,6 +24,8 @@ namespace AstroCore.UI
         [SerializeField] private Image backpackFillImage;
         [SerializeField] private TMP_Text stageHeaderText;
         [SerializeField] private TMP_Text objectiveText;
+        [SerializeField] private Button claimMissionButton;
+        [SerializeField] private Image panelBackgroundImage;
 
         [Header("Kazı / Silo Geri Bildirim Bandı (Toast)")]
         [SerializeField] private GameObject toastRoot;
@@ -31,6 +36,9 @@ namespace AstroCore.UI
         private static readonly Color PackFullCol = new Color(1.00f, 0.64f, 0.16f, 1f);
         private static readonly Color StepDoneCol = new Color(0.28f, 1.00f, 0.62f, 1f);
         private static readonly Color StepActiveCol = new Color(0.92f, 0.97f, 1.00f, 1f);
+        private static readonly Color HeaderIdleCol = new Color(0.42f, 0.88f, 1.00f, 0.95f);
+        private static readonly Color PanelBgIdle = new Color(0.03f, 0.09f, 0.18f, 0.84f);
+        private static readonly Color PanelBgReady = new Color(0.05f, 0.25f, 0.16f, 0.94f);
 
         private ColonyBaseController boundBase;
         private MiningStation[] cachedMines;
@@ -47,7 +55,9 @@ namespace AstroCore.UI
             TMP_Text objTxt,
             GameObject tRoot,
             CanvasGroup tGroup,
-            TMP_Text tLbl)
+            TMP_Text tLbl,
+            Button claimBtn = null,
+            Image panelBg = null)
         {
             backpackText = packTxt;
             backpackFillRect = packFill;
@@ -57,13 +67,36 @@ namespace AstroCore.UI
             toastRoot = tRoot;
             toastCanvasGroup = tGroup;
             toastLabel = tLbl;
+            claimMissionButton = claimBtn;
+            panelBackgroundImage = panelBg;
+            BindClaimButton();
             if (toastRoot != null) toastRoot.SetActive(false);
         }
 
         private void OnEnable()
         {
+            BindClaimButton();
             TryBindBase();
             RefreshUI();
+        }
+
+        private void BindClaimButton()
+        {
+            if (claimMissionButton != null)
+            {
+                claimMissionButton.onClick.RemoveAllListeners();
+                claimMissionButton.onClick.AddListener(TryClaimMissionReward);
+            }
+        }
+
+        private void TryClaimMissionReward()
+        {
+            if (MissionManager.Instance == null) return;
+            if (MissionManager.Instance.TryClaimCurrentReward())
+            {
+                SaveManager.Instance?.SaveNow();
+                RefreshUI();
+            }
         }
 
         private void OnDisable()
@@ -79,6 +112,12 @@ namespace AstroCore.UI
             {
                 mineScanTimer = 1.5f;
                 cachedMines = FindObjectsByType<MiningStation>();
+            }
+
+            bool hudActive = UIManager.Instance == null || UIManager.Instance.CurrentScreen == UIScreenType.GameplayHUD;
+            if (hudActive && Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame)
+            {
+                TryClaimMissionReward();
             }
 
             RefreshUI();
@@ -154,6 +193,63 @@ namespace AstroCore.UI
             if (backpackFillImage != null)
             {
                 backpackFillImage.color = isFull ? PackFullCol : PackNormalCol;
+            }
+
+            // Sürekli 10 görevlik Aşama 1 -> Aşama 4 Milestone Zinciri
+            var mm = MissionManager.Instance;
+            if (mm != null)
+            {
+                mm.EvaluateCurrentMission(out _, out string progLabel, out bool isReady);
+                CurrentStageStep = mm.CurrentMissionIndex + 1;
+
+                if (mm.AllMissionsCompleted)
+                {
+                    if (stageHeaderText != null)
+                    {
+                        stageHeaderText.text = "TÜM KOLONİ GÖREVLERİ TAMAMLANDI";
+                        stageHeaderText.color = StepDoneCol;
+                    }
+                    if (objectiveText != null)
+                    {
+                        objectiveText.text = progLabel;
+                        objectiveText.color = StepDoneCol;
+                    }
+                    if (claimMissionButton != null) claimMissionButton.interactable = false;
+                    if (panelBackgroundImage != null) panelBackgroundImage.color = PanelBgIdle;
+                }
+                else if (isReady)
+                {
+                    MissionDefinition active = mm.ActiveMission;
+                    if (stageHeaderText != null)
+                    {
+                        stageHeaderText.text = $"{active.StageTitle}  ·  TAMAMLANDI!";
+                        stageHeaderText.color = StepDoneCol;
+                    }
+                    if (objectiveText != null)
+                    {
+                        objectiveText.text = $"[G / Tıkla] Ödül: {mm.GetActiveRewardText()}";
+                        objectiveText.color = new Color(1.00f, 0.90f, 0.42f, 1f);
+                    }
+                    if (claimMissionButton != null) claimMissionButton.interactable = true;
+                    if (panelBackgroundImage != null) panelBackgroundImage.color = PanelBgReady;
+                }
+                else
+                {
+                    MissionDefinition active = mm.ActiveMission;
+                    if (stageHeaderText != null)
+                    {
+                        stageHeaderText.text = active.StageTitle;
+                        stageHeaderText.color = HeaderIdleCol;
+                    }
+                    if (objectiveText != null)
+                    {
+                        objectiveText.text = $"{progLabel}  ·  {mm.GetActiveRewardText()}";
+                        objectiveText.color = StepActiveCol;
+                    }
+                    if (claimMissionButton != null) claimMissionButton.interactable = false;
+                    if (panelBackgroundImage != null) panelBackgroundImage.color = PanelBgIdle;
+                }
+                return;
             }
 
             int automatedMines = 0;

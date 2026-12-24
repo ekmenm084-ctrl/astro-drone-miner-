@@ -40,7 +40,16 @@ namespace AstroCore.Buildings
         public double StoredIronOre => storedIronOre;
         public double StoredSulfurOre => storedSulfurOre;
         public double TotalStoredOre => storedCopperOre + storedIronOre + storedSulfurOre;
-        public double MaxStorageCapacity => 160d + activeDrones.Count * 40d;
+        public double MaxStorageCapacity
+        {
+            get
+            {
+                double mult = Progression.ResearchManager.Instance != null
+                    ? Progression.ResearchManager.Instance.DroneDepotCapacityMultiplier
+                    : 1d;
+                return Math.Round((160d + activeDrones.Count * 40d) * mult);
+            }
+        }
         public float FillRatio => Mathf.Clamp01((float)(TotalStoredOre / Math.Max(1d, MaxStorageCapacity)));
         public bool IsStorageFull => TotalStoredOre >= MaxStorageCapacity - 0.5d;
 

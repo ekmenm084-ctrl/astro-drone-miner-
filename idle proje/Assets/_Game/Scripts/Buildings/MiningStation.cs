@@ -1,8 +1,10 @@
 using System;
+using AstroCore.Characters;
 using AstroCore.Core;
 using AstroCore.Data;
 using AstroCore.Economy;
 using AstroCore.Mining;
+using AstroCore.Progression;
 using UnityEngine;
 
 namespace AstroCore.Buildings
@@ -40,6 +42,7 @@ namespace AstroCore.Buildings
 
         private BigNumber storedOre = BigNumber.Zero;
         private double fractionalAccumulator;
+        private double manualHitFraction;
         private float overchargeRemaining;
         private float pulseTimer;
         private Vector3 restLocalScale = Vector3.one;
@@ -90,8 +93,10 @@ namespace AstroCore.Buildings
                 if (!hasAutomatedRig) return 0d;
                 double baseRate = config != null ? config.GetRateAtLevel(level) : 2d;
                 double speedMult = UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d;
+                double charMult = CharacterManager.Instance != null ? CharacterManager.Instance.MiningYieldMultiplier : 1d;
+                double researchMult = ResearchManager.Instance != null ? ResearchManager.Instance.MiningYieldMultiplier : 1d;
                 double boostMult = IsOvercharged ? 2.0d : 1.0d;
-                return baseRate * speedMult * boostMult;
+                return baseRate * speedMult * charMult * researchMult * boostMult;
             }
         }
 
@@ -265,8 +270,12 @@ namespace AstroCore.Buildings
 
             TriggerPulse();
             double speedMult = UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d;
-            double bonusFromUpgrades = System.Math.Max(0d, (speedMult - 1d) * 0.60d);
-            double yield = System.Math.Max(1.0d, System.Math.Floor(1.0d + bonusFromUpgrades) * System.Math.Max(1f, powerMultiplier));
+            double charMult = CharacterManager.Instance != null ? CharacterManager.Instance.MiningYieldMultiplier : 1d;
+            double researchMult = ResearchManager.Instance != null ? ResearchManager.Instance.MiningYieldMultiplier : 1d;
+            double exactYield = (1.0d + System.Math.Max(0d, (speedMult - 1d) * 0.60d)) * charMult * researchMult * System.Math.Max(1f, powerMultiplier);
+            manualHitFraction += exactYield;
+            double yield = System.Math.Max(1.0d, System.Math.Floor(manualHitFraction));
+            manualHitFraction = System.Math.Max(0d, manualHitFraction - yield);
 
             if (veinDepletion != null)
             {
