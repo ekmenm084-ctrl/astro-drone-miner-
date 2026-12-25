@@ -57,7 +57,28 @@ namespace AstroCore.Characters
         [SerializeField] private bool twoHandedHeavyCarry;
         [SerializeField] private bool hasHeldLeftProp;
         [SerializeField] private bool hasHeldRightProp;
+        [SerializeField] private bool useImportedWalkClip = true;
         [SerializeField] private CharacterAnimMode currentMode = CharacterAnimMode.Idle;
+
+        [System.Serializable]
+        private sealed class SampledWalkFrame
+        {
+            public Vector3 hipOffset;
+            public Quaternion[] rotations;
+        }
+
+        [System.Serializable]
+        private sealed class SampledWalkClipData
+        {
+            public string clipName;
+            public float fps;
+            public int frameCount;
+            public SampledWalkFrame[] frames;
+        }
+
+        private static SampledWalkClipData cachedWalkClip;
+        private static bool walkClipLoadAttempted;
+        private float walkClipTime;
 
         private Vector3 baseHipsLocalPos;
         private float idleTimer;
@@ -97,7 +118,52 @@ namespace AstroCore.Characters
             {
                 baseHipsLocalPos = hipsPivot.localPosition;
             }
+            EnsureWalkClipLoaded();
         }
+
+        private static void EnsureWalkClipLoaded()
+        {
+            if (walkClipLoadAttempted) return;
+            walkClipLoadAttempted = true;
+            TextAsset asset = Resources.Load<TextAsset>("Animations/WalkClip_Yurume");
+            if (asset != null && !string.IsNullOrEmpty(asset.text))
+            {
+                cachedWalkClip = JsonUtility.FromJson<SampledWalkClipData>(asset.text);
+            }
+        }
+
+        private static bool TrySampleImportedWalkClip(float timeSeconds, out Vector3 hipOff, Quaternion[] outRots)
+        {
+            EnsureWalkClipLoaded();
+            hipOff = Vector3.zero;
+            if (cachedWalkClip == null || cachedWalkClip.frames == null || cachedWalkClip.frames.Length < 2)
+            {
+                return false;
+            }
+
+            int n = cachedWalkClip.frames.Length;
+            float fps = cachedWalkClip.fps > 1f ? cachedWalkClip.fps : 30f;
+            float fPos = Mathf.Repeat(timeSeconds * fps, n);
+            int idx0 = Mathf.FloorToInt(fPos) % n;
+            int idx1 = (idx0 + 1) % n;
+            float frac = fPos - Mathf.Floor(fPos);
+
+            SampledWalkFrame a = cachedWalkClip.frames[idx0];
+            SampledWalkFrame b = cachedWalkClip.frames[idx1];
+            if (a == null || b == null || a.rotations == null || b.rotations == null || a.rotations.Length < 16 || b.rotations.Length < 16)
+            {
+                return false;
+            }
+
+            hipOff = Vector3.Lerp(a.hipOffset, b.hipOffset, frac);
+            for (int i = 0; i < 16; i++)
+            {
+                outRots[i] = Quaternion.Slerp(a.rotations[i], b.rotations[i], frac);
+            }
+            return true;
+        }
+
+        private readonly Quaternion[] sampledJointBuffer = new Quaternion[16];
 
         public void BindHumanoidJoints(
             Transform hips,
@@ -252,11 +318,13 @@ namespace AstroCore.Characters
                 actionRecoilTimer = Mathf.Max(0f, actionRecoilTimer - dt * 4.5f);
             }
 
-            // Adım frekansı: Yürümede ~5.8 rad/s, Koşmada ~10.6 rad/s
+            // Adım frekansı: yürüme.fbx klibi yürürken ~1.0x, koşarken ~1.55x hızda akıcı döngü oynar
             float cadence = Mathf.Lerp(5.6f, 10.6f, Mathf.InverseLerp(0.35f, 1.0f, currentSpeed01));
+            float clipSpeed = Mathf.Lerp(0.85f, 1.55f, Mathf.InverseLerp(0.25f, 1.0f, currentSpeed01));
             if (currentSpeed01 > 0.01f)
             {
                 gaitPhase += dt * cadence;
+                walkClipTime += dt * clipSpeed;
 
                 if (currentSpeed01 > 0.22f)
                 {
@@ -371,9 +439,46 @@ namespace AstroCore.Characters
                     out locoLUpArm, out locoLForearm, out locoLHand);
             }
 
-            // --- 3. IDLE <-> LOCOMOTION <-> EYLEM (KAZI / DEPO / KONSOL) KARIŞTIRMA ---
+            // --- 3. IDLE <-> LOCOMOTION (İÇE AKTARILAN yürüme.fbx KLİBİ) <-> EYLEM KARIŞTIRMA ---
             float w = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(move01 / 0.35f));
             float slerpRate = 1f - Mathf.Exp(-18f * Mathf.Max(dt, 0.001f));
+
+            Quaternion locoRThigh = Quaternion.Euler(rHipX, 0f, -1.2f);
+            Quaternion locoRShin  = Quaternion.Euler(rKneeX, 0f, 0f);
+            Quaternion locoRFoot  = Quaternion.Euler(rFootX, 0f, 0f);
+            Quaternion locoLThigh = Quaternion.Euler(lHipX, 0f, 1.2f);
+            Quaternion locoLShin  = Quaternion.Euler(lKneeX, 0f, 0f);
+            Quaternion locoLFoot  = Quaternion.Euler(lFootX, 0f, 0f);
+
+            // İndirilen Mixamo yürüme.fbx hareket klibi yüklüyse gerçek 31 karelik insan yürüyüşünü tüm 16 ekleme uygula!
+            if (useImportedWalkClip && w > 0.001f && TrySampleImportedWalkClip(walkClipTime, out Vector3 clipHipOff, sampledJointBuffer))
+            {
+                float runLean = -Mathf.Lerp(0f, 7.5f, runFactor) - (smoothedAccelPitch * 5.0f);
+                Quaternion bankQ = Quaternion.Euler(0f, 0f, smoothedTurnBank * 7.5f);
+
+                locoHipsOffset = clipHipOff;
+                locoHipsRot    = sampledJointBuffer[0] * Quaternion.Euler(0f, 0f, smoothedTurnBank * 3.5f);
+                locoSpineRot   = sampledJointBuffer[1] * Quaternion.Euler(runLean * 0.45f, 0f, 0f);
+                locoChestRot   = sampledJointBuffer[2] * Quaternion.Euler(runLean * 0.55f, 0f, 0f) * bankQ;
+                locoHeadRot    = sampledJointBuffer[3];
+
+                if (!twoHandedHeavyCarry)
+                {
+                    locoRUpArm   = sampledJointBuffer[4];
+                    locoRForearm = sampledJointBuffer[5];
+                    locoRHand    = sampledJointBuffer[6];
+                    locoLUpArm   = sampledJointBuffer[7];
+                    locoLForearm = sampledJointBuffer[8];
+                    locoLHand    = sampledJointBuffer[9];
+                }
+
+                locoRThigh = sampledJointBuffer[10];
+                locoRShin  = sampledJointBuffer[11];
+                locoRFoot  = sampledJointBuffer[12];
+                locoLThigh = sampledJointBuffer[13];
+                locoLShin  = sampledJointBuffer[14];
+                locoLFoot  = sampledJointBuffer[15];
+            }
 
             Vector3 finalHipsOffset = Vector3.Lerp(idleHipsOffset, locoHipsOffset, w);
             Quaternion finalHipsRot = Quaternion.Slerp(idleHipsRot, locoHipsRot, w);
@@ -389,13 +494,13 @@ namespace AstroCore.Characters
             Quaternion finalLForearm = Quaternion.Slerp(idleLForearm, locoLForearm, w);
             Quaternion finalLHand = Quaternion.Slerp(idleLHand, locoLHand, w);
 
-            Quaternion finalRThigh = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rHipX, 0f, -1.2f), w);
-            Quaternion finalRShin = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rKneeX, 0f, 0f), w);
-            Quaternion finalRFoot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rFootX, 0f, 0f), w);
+            Quaternion finalRThigh = Quaternion.Slerp(Quaternion.identity, locoRThigh, w);
+            Quaternion finalRShin = Quaternion.Slerp(Quaternion.identity, locoRShin, w);
+            Quaternion finalRFoot = Quaternion.Slerp(Quaternion.identity, locoRFoot, w);
 
-            Quaternion finalLThigh = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lHipX, 0f, 1.2f), w);
-            Quaternion finalLShin = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lKneeX, 0f, 0f), w);
-            Quaternion finalLFoot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lFootX, 0f, 0f), w);
+            Quaternion finalLThigh = Quaternion.Slerp(Quaternion.identity, locoLThigh, w);
+            Quaternion finalLShin = Quaternion.Slerp(Quaternion.identity, locoLShin, w);
+            Quaternion finalLFoot = Quaternion.Slerp(Quaternion.identity, locoLFoot, w);
 
             if (actionBlendWeight > 0.001f)
             {
