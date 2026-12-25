@@ -27,7 +27,7 @@ namespace AstroCore.SaveSystem
     [Serializable]
     public sealed class GameSaveData
     {
-        public int saveVersion = 6;
+        public int saveVersion = 7;
         public long lastSaveUtcTicks;
 
         // Ekonomi
@@ -52,9 +52,13 @@ namespace AstroCore.SaveSystem
         public List<string> automatedMineNames = new List<string>();
         public List<string> unlockedMineNames = new List<string>();
         public int purchasedMiningDrones;
-        public double depotCopperOre;
         public double depotIronOre;
         public double depotSulfurOre;
+        public double depotSilverOre;
+        public bool isWarpRocketUnlocked;
+        public double totalSoldAllOre;
+        public double totalSoldSilverOre;
+        public double totalSoldCredits;
 
         // AR-GE Araştırmaları ve Görev Zinciri
         public int[] researchLevels = new int[6];
@@ -80,7 +84,7 @@ namespace AstroCore.SaveSystem
     {
         public static SaveManager Instance { get; private set; }
 
-        private const int CurrentSaveVersion = 6;
+        private const int CurrentSaveVersion = 7;
         private const string SaveFileName = "astrocore_save.json";
         private const float AutoSaveIntervalSeconds = 20f;
 
@@ -190,6 +194,13 @@ namespace AstroCore.SaveSystem
                 data.currentMissionIndex = MissionManager.Instance.CurrentMissionIndex;
             }
 
+            if (ColonyBaseController.Instance != null)
+            {
+                data.totalSoldAllOre = ColonyBaseController.Instance.TotalSoldAllOre;
+                data.totalSoldSilverOre = ColonyBaseController.Instance.TotalSoldSilverOre;
+                data.totalSoldCredits = ColonyBaseController.Instance.TotalPlayerSoldCredits;
+            }
+
             try
             {
                 string json = JsonUtility.ToJson(data, prettyPrint: true);
@@ -263,6 +274,11 @@ namespace AstroCore.SaveSystem
                 if (MissionManager.Instance != null)
                 {
                     MissionManager.Instance.RestoreMissionIndex(data.currentMissionIndex);
+                }
+
+                if (ColonyBaseController.Instance != null)
+                {
+                    ColonyBaseController.Instance.RestoreSoldTotals(data.totalSoldAllOre, data.totalSoldSilverOre, data.totalSoldCredits);
                 }
 
                 if (data.settings != null)
@@ -367,12 +383,15 @@ namespace AstroCore.SaveSystem
             {
                 if (mines[i] != null)
                 {
-                    bool isStarter = mines[i].MineOrderIndex == 0 || mines[i].name == "MiningStation_01_Copper";
+                    bool isStarter = mines[i].MineOrderIndex == 0 || mines[i].name == "MiningStation_01_Iron";
                     mines[i].SetUnlockedForRestore(isStarter);
                     mines[i].SetAutomatedRigForRestore(false);
                     mines[i].SetLevel(1);
                 }
             }
+
+            LaunchpadStation padReset = FindAnyObjectByType<LaunchpadStation>();
+            if (padReset != null) padReset.SetWarpRocketUnlockedForRestore(false);
         }
 
         private static void CaptureBuildingLevels(GameSaveData data)
@@ -401,15 +420,19 @@ namespace AstroCore.SaveSystem
             if (refSt != null) data.refineryLevel = refSt.Level;
 
             LaunchpadStation padSt = FindAnyObjectByType<LaunchpadStation>();
-            if (padSt != null) data.launchpadLevel = padSt.Level;
+            if (padSt != null)
+            {
+                data.launchpadLevel = padSt.Level;
+                data.isWarpRocketUnlocked = padSt.IsWarpRocketUnlocked;
+            }
 
             DroneStorageDepot depot = DroneStorageDepot.Instance != null ? DroneStorageDepot.Instance : FindAnyObjectByType<DroneStorageDepot>();
             if (depot != null)
             {
                 data.purchasedMiningDrones = depot.ActiveDroneCount;
-                data.depotCopperOre = depot.StoredCopperOre;
                 data.depotIronOre = depot.StoredIronOre;
                 data.depotSulfurOre = depot.StoredSulfurOre;
+                data.depotSilverOre = depot.StoredSilverOre;
             }
         }
 
@@ -420,7 +443,7 @@ namespace AstroCore.SaveSystem
             MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
             for (int i = 0; i < mines.Length; i++)
             {
-                bool isStarter = mines[i].MineOrderIndex == 0 || mines[i].name == "MiningStation_01_Copper";
+                bool isStarter = mines[i].MineOrderIndex == 0 || mines[i].name == "MiningStation_01_Iron";
                 bool unlocked = isStarter || unlockSet.Contains(mines[i].name);
                 mines[i].SetUnlockedForRestore(unlocked);
                 mines[i].SetAutomatedRigForRestore(unlocked && autoSet.Contains(mines[i].name));
@@ -435,12 +458,16 @@ namespace AstroCore.SaveSystem
             if (refSt != null) refSt.SetLevel(Mathf.Max(1, data.refineryLevel));
 
             LaunchpadStation padSt = FindAnyObjectByType<LaunchpadStation>();
-            if (padSt != null) padSt.SetLevel(Mathf.Max(1, data.launchpadLevel));
+            if (padSt != null)
+            {
+                padSt.SetLevel(Mathf.Max(1, data.launchpadLevel));
+                padSt.SetWarpRocketUnlockedForRestore(data.isWarpRocketUnlocked);
+            }
 
             DroneStorageDepot depot = DroneStorageDepot.Instance != null ? DroneStorageDepot.Instance : FindAnyObjectByType<DroneStorageDepot>();
             if (depot != null)
             {
-                depot.RestoreDronesAndStorage(data.purchasedMiningDrones, data.depotCopperOre, data.depotIronOre, data.depotSulfurOre);
+                depot.RestoreDronesAndStorage(data.purchasedMiningDrones, data.depotIronOre, data.depotSulfurOre, data.depotSilverOre);
             }
         }
     }

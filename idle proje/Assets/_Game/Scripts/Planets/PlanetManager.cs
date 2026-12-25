@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AstroCore.Buildings;
 using AstroCore.Core;
 using AstroCore.Data;
 using AstroCore.Economy;
@@ -20,6 +21,7 @@ namespace AstroCore.Planets
     {
         public string planetId;
         public double minedTotal;
+        public double silverMinedTotal;
         public bool isUnlocked;
         public bool isCompleted;
     }
@@ -39,6 +41,10 @@ namespace AstroCore.Planets
 
         private readonly Dictionary<string, PlanetRuntimeProgress> progressMap =
             new Dictionary<string, PlanetRuntimeProgress>(8);
+
+        private MiningStation[] cachedMines;
+        public const double DesertTotalOreTarget = 600d;
+        public const double DesertSilverOreTarget = 300d;
 
         public IReadOnlyList<PlanetConfigSO> Planets => planets;
         public PlanetConfigSO ActivePlanet => GetPlanetConfig(activePlanetId);
@@ -83,7 +89,8 @@ namespace AstroCore.Planets
                     {
                         planetId = cfg.planetId,
                         minedTotal = 0d,
-                        isUnlocked = i <= 3, // Harita tasarımındaki ilk 4 gezegen (DESERT-01 .. MUSHROOM-04) açık; CYBER-05 ve CRYSTAL-06 kilitli başlar
+                        silverMinedTotal = 0d,
+                        isUnlocked = i == 0, // Yalnızca ilk gezegen (DESERT-01) açık başlar; %100 tamamlama + Geçiş Roketiyle sonraki gezegen açılır!
                         isCompleted = false
                     };
                 }
@@ -109,14 +116,81 @@ namespace AstroCore.Planets
             return planets.Count > 0 ? planets[0] : null;
         }
 
+        public void GetActivePlanetCompletionBreakdown(
+            out int unlockedMines,
+            out int totalMines,
+            out int automatedMines,
+            out double silverMined,
+            out double silverTarget,
+            out double totalMined,
+            out double totalTarget,
+            out float overallRatio)
+        {
+            if (cachedMines == null || cachedMines.Length == 0)
+            {
+                cachedMines = FindObjectsByType<MiningStation>();
+            }
+
+            totalMines = 0;
+            unlockedMines = 0;
+            automatedMines = 0;
+            if (cachedMines != null)
+            {
+                for (int i = 0; i < cachedMines.Length; i++)
+                {
+                    if (cachedMines[i] == null) continue;
+                    totalMines++;
+                    if (cachedMines[i].IsUnlocked) unlockedMines++;
+                    if (cachedMines[i].HasAutomatedRig) automatedMines++;
+                }
+            }
+
+            PlanetConfigSO cfg = ActivePlanet;
+            silverTarget = DesertSilverOreTarget;
+            totalTarget = cfg != null && cfg.planetId == "DESERT-01" ? DesertTotalOreTarget : (cfg != null ? cfg.completionTargetOre : 1000d);
+
+            silverMined = 0d;
+            totalMined = 0d;
+            if (!string.IsNullOrEmpty(activePlanetId) && progressMap.TryGetValue(activePlanetId, out PlanetRuntimeProgress prog))
+            {
+                totalMined = prog.minedTotal;
+                silverMined = prog.silverMinedTotal;
+                if (prog.isCompleted)
+                {
+                    overallRatio = 1f;
+                    return;
+                }
+            }
+
+            if (activePlanetId == "DESERT-01" && totalMines > 0)
+            {
+                // Her gelişme (yeni maden açma %30, otomasyon kurma %35, genel maden satışı %15, Gümüş kazımı %20) harita bitirme barını doldurur!
+                float unlockFrac = totalMines > 1 ? Mathf.Clamp01((float)(unlockedMines - 1) / (totalMines - 1)) : 1f;
+                float autoFrac = Mathf.Clamp01((float)automatedMines / totalMines);
+                float oreFrac = Mathf.Clamp01((float)(totalMined / System.Math.Max(1d, totalTarget)));
+                float silverFrac = Mathf.Clamp01((float)(silverMined / System.Math.Max(1d, silverTarget)));
+                overallRatio = Mathf.Clamp01(unlockFrac * 0.30f + autoFrac * 0.35f + oreFrac * 0.15f + silverFrac * 0.20f);
+            }
+            else
+            {
+                overallRatio = totalTarget > 0d ? Mathf.Clamp01((float)(totalMined / totalTarget)) : 0f;
+            }
+        }
+
         public float GetCompletionRatio(string planetId)
         {
+            if (planetId == activePlanetId && planetId == "DESERT-01")
+            {
+                GetActivePlanetCompletionBreakdown(out _, out _, out _, out _, out _, out _, out _, out float ratio);
+                return ratio;
+            }
+
             PlanetConfigSO cfg = GetPlanetConfig(planetId);
             if (cfg == null || cfg.completionTargetOre <= 0d) return 0f;
 
             if (progressMap.TryGetValue(planetId, out PlanetRuntimeProgress prog))
             {
-                return Mathf.Clamp01((float)(prog.minedTotal / cfg.completionTargetOre));
+                return prog.isCompleted ? 1f : Mathf.Clamp01((float)(prog.minedTotal / cfg.completionTargetOre));
             }
             return 0f;
         }
@@ -139,11 +213,11 @@ namespace AstroCore.Planets
         }
 
         /// <summary>
-        /// Maden kazılıp teslim edildikçe gezegenin tamamlama yüzdesini günceller.
+        /// Maden kazılıp teslim edildikçe veya yeni maden/otomasyon açıldıkça gezegenin tamamlama yüzdesini günceller.
         /// </summary>
-        public void RecordMinedProgress(double oreUnits)
+        public void RecordMinedProgress(double oreUnits, double silverUnits = 0d)
         {
-            if (oreUnits <= 0d || string.IsNullOrEmpty(activePlanetId)) return;
+            if ((oreUnits <= 0d && silverUnits <= 0d) || string.IsNullOrEmpty(activePlanetId)) return;
             if (!progressMap.TryGetValue(activePlanetId, out PlanetRuntimeProgress prog)) return;
 
             PlanetConfigSO cfg = ActivePlanet;
@@ -151,15 +225,32 @@ namespace AstroCore.Planets
 
             double charMult = Characters.CharacterManager.Instance != null ? Characters.CharacterManager.Instance.PlanetProgressMultiplier : 1d;
             double researchMult = Progression.ResearchManager.Instance != null ? Progression.ResearchManager.Instance.PlanetProgressMultiplier : 1d;
-            double effectiveOre = oreUnits * charMult * researchMult;
+            double mult = charMult * researchMult;
+
+            prog.minedTotal += oreUnits * mult;
+            if (silverUnits > 0d)
+            {
+                prog.silverMinedTotal += silverUnits * mult;
+            }
+
+            NotifyPlanetDevelopmentChanged();
+        }
+
+        public void NotifyPlanetDevelopmentChanged()
+        {
+            if (string.IsNullOrEmpty(activePlanetId)) return;
+            if (!progressMap.TryGetValue(activePlanetId, out PlanetRuntimeProgress prog)) return;
+
+            PlanetConfigSO cfg = ActivePlanet;
+            if (cfg == null) return;
 
             bool wasCompleted = prog.isCompleted;
-            prog.minedTotal = System.Math.Min(cfg.completionTargetOre, prog.minedTotal + effectiveOre);
             float ratio = GetCompletionRatio(activePlanetId);
 
-            if (!wasCompleted && ratio >= 1f)
+            if (!wasCompleted && ratio >= 0.999f)
             {
                 prog.isCompleted = true;
+                ratio = 1f;
                 UnlockNextPlanet(cfg.orderIndex);
 
                 if (EconomyManager.Instance != null)
@@ -167,6 +258,10 @@ namespace AstroCore.Planets
                     EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(cfg.completionBonusCredits));
                     EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(cfg.completionBonusShards));
                 }
+
+                ColonyBaseController.Instance?.ShowToast(
+                    "HARİTA %100 TAMAMLANDI! Geçiş Roketine gidip büyük krediyle kilidi aç ve sonraki gezegene uç!",
+                    new Color(0.24f, 1.00f, 0.60f));
             }
 
             EventBus.Publish(new PlanetProgressChangedEvent(activePlanetId, ratio, prog.isCompleted));
@@ -233,6 +328,7 @@ namespace AstroCore.Planets
                 {
                     planetId = kvp.Value.planetId,
                     minedTotal = kvp.Value.minedTotal,
+                    silverMinedTotal = kvp.Value.silverMinedTotal,
                     isUnlocked = kvp.Value.isUnlocked,
                     isCompleted = kvp.Value.isCompleted
                 });
@@ -258,7 +354,7 @@ namespace AstroCore.Planets
                     if (entry != null && !string.IsNullOrEmpty(entry.planetId))
                     {
                         PlanetConfigSO cfg = GetPlanetConfig(entry.planetId);
-                        if (cfg != null && cfg.orderIndex <= 3)
+                        if (cfg != null && cfg.orderIndex == 0)
                         {
                             entry.isUnlocked = true;
                         }

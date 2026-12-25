@@ -37,16 +37,16 @@ namespace AstroCore.Progression
 
         public static readonly MissionDefinition[] Missions =
         {
-            new MissionDefinition("AŞAMA 1 (1/3) · İLK KAZI",          "Açık Bakır damarından 15 cevher kaz",                        40d,    2d,  0d,  0d),
-            new MissionDefinition("AŞAMA 1 (2/3) · ÜSTE SATIŞ",        "Cevherleri üssün 4 Cam Silosunda sat (100 Kredi)",           60d,    3d,  0d,  0d),
-            new MissionDefinition("AŞAMA 1 (3/3) · YENİ DAMAR",        "2. Maden Yatağını (Demir Cevheri) 300 Krediyle aç",         120d,    5d,  2d,  0d),
-            new MissionDefinition("AŞAMA 2 (1/3) · İLK OTOMASYON",     "Bir madene ilk Otomatik Kazıcıyı kur (500 Kredi)",          200d,    8d,  3d,  0d),
-            new MissionDefinition("AŞAMA 2 (2/3) · İLK AR-GE",         "AR-GE [T] menüsünden 1 teknoloji araştırması yap",          300d,   10d,  4d,  2d),
-            new MissionDefinition("AŞAMA 2 (3/3) · DRONE HAZIRLIĞI",   "3 maden yatağı aç ve 2 otomatik kazıcı kur",                600d,   15d,  6d,  6d),
-            new MissionDefinition("AŞAMA 3 (1/2) · İLK KAZICI DRONE",  "Drone Deposundan ilk Kazıcı Drone'u satın al (2.50K Cr)",  1200d,   20d,  8d,  8d),
-            new MissionDefinition("AŞAMA 3 (2/2) · BÜYÜYEN KOLONİ",    "5 maden yatağı aç ve toplam 3 AR-GE seviyesi tamamla",     2500d,   35d, 12d, 12d),
-            new MissionDefinition("AŞAMA 4 (1/2) · DRONE FİLOSU",      "2 Kazıcı Drone çalıştır ve gezegeni %50 tamamla",          5000d,   50d, 20d, 20d),
-            new MissionDefinition("AŞAMA 4 (2/2) · GEZEGEN FETHİ",     "Kızıl Çölü %100 tamamlayıp Warp fırlatmasına hazırla",    15000d,  100d, 40d, 40d),
+            new MissionDefinition("AŞAMA 1 (1/3) · İLK DEMİR KAZISI",  "Açık Demir madeninden 15 cevher kaz (2 Cr/adet)",             30d,    2d,  0d,  0d),
+            new MissionDefinition("AŞAMA 1 (2/3) · ÜSTE SATIŞ",        "Demir cevherlerini üssün 4 Cam Silosunda sat (80 Kredi)",     50d,    3d,  0d,  0d),
+            new MissionDefinition("AŞAMA 1 (3/3) · 2. DEMİR YATAĞI",   "2. Demir Madenini 160 Krediyle aç",                          100d,    5d,  1d,  0d),
+            new MissionDefinition("AŞAMA 2 (1/3) · İLK OTOMASYON",     "Bir madene ilk Otomatik Kazıcıyı kur (300 Kredi)",           180d,    8d,  2d,  0d),
+            new MissionDefinition("AŞAMA 2 (2/3) · KÜKÜRT KEŞFİ",      "5. maden olan ilk Kükürt Madenini aç (8 Cr/adet)",           450d,   12d,  4d,  4d),
+            new MissionDefinition("AŞAMA 2 (3/3) · AR-GE & OTOMASYON", "1 AR-GE yap ve 4 otomatik kazıcı kur",                       800d,   16d,  6d,  6d),
+            new MissionDefinition("AŞAMA 3 (1/2) · GÜMÜŞ KEŞFİ",       "8. maden olan nadir Gümüş Madenini aç (22 Cr/adet)",        1800d,   25d, 10d,  8d),
+            new MissionDefinition("AŞAMA 3 (2/2) · GÜMÜŞ KAZIMI",      "Tüm 10 madeni aç ve 150 Gümüş sat",                         3500d,   40d, 16d, 14d),
+            new MissionDefinition("AŞAMA 4 (1/2) · TAM OTOMASYON",     "Tüm 10 madene otomasyon kur ve haritayı %100 bitir",        8000d,   60d, 25d, 25d),
+            new MissionDefinition("AŞAMA 4 (2/2) · GEÇİŞ ROKETİ",      "Geçiş Roketini 25.0K Krediyle açıp sonraki gezegene uç",   20000d,  120d, 50d, 50d),
         };
 
         private int currentMissionIndex;
@@ -83,59 +83,59 @@ namespace AstroCore.Progression
                 return;
             }
 
-            GatherStats(out int unlockedMines, out int autoMines, out int drones, out int researchLvls, out int hits, out double soldCr, out float planetPct);
+            GatherStats(out int unlockedMines, out int autoMines, out int drones, out int researchLvls, out int hits, out double soldCr, out double soldSilver, out float planetPct, out bool rocketUnlocked);
 
             switch (currentMissionIndex)
             {
                 case 0:
                     progressRatio = Mathf.Clamp01(hits / 15f);
-                    progressLabel = $"Bakır damarından cevher kaz ({Mathf.Min(hits, 15)}/15)";
+                    progressLabel = $"Demir madeninden cevher kaz ({Mathf.Min(hits, 15)}/15)";
                     isReadyToClaim = hits >= 15;
                     break;
                 case 1:
-                    progressRatio = Mathf.Clamp01((float)(soldCr / 100d));
-                    progressLabel = $"Üssün 4 Cam Silosunda satış yap ({Math.Min(soldCr, 100d):0}/100 Cr)";
-                    isReadyToClaim = soldCr >= 100d;
+                    progressRatio = Mathf.Clamp01((float)(soldCr / 80d));
+                    progressLabel = $"Üssün 4 Cam Silosunda Demir sat ({Math.Min(soldCr, 80d):0}/80 Cr)";
+                    isReadyToClaim = soldCr >= 80d;
                     break;
                 case 2:
                     progressRatio = Mathf.Clamp01((unlockedMines - 1f) / 1f);
-                    progressLabel = $"Demir madenini 300 Krediyle aç ({unlockedMines}/2 damar)";
+                    progressLabel = $"2. Demir Madenini 160 Krediyle aç ({unlockedMines}/2)";
                     isReadyToClaim = unlockedMines >= 2;
                     break;
                 case 3:
                     progressRatio = Mathf.Clamp01(autoMines / 1f);
-                    progressLabel = $"İlk Otomatik Kazıcıyı kur ({autoMines}/1 kazıcı)";
+                    progressLabel = $"İlk Otomatik Kazıcıyı kur ({autoMines}/1)";
                     isReadyToClaim = autoMines >= 1;
                     break;
                 case 4:
-                    progressRatio = Mathf.Clamp01(researchLvls / 1f);
-                    progressLabel = $"AR-GE [T] menüsünden araştırma yap ({researchLvls}/1)";
-                    isReadyToClaim = researchLvls >= 1;
+                    progressRatio = Mathf.Clamp01(unlockedMines / 5f);
+                    progressLabel = $"İlk Kükürt Madenine ulaş ve aç ({Mathf.Min(unlockedMines, 5)}/5 maden)";
+                    isReadyToClaim = unlockedMines >= 5;
                     break;
                 case 5:
-                    progressRatio = Mathf.Clamp01((Mathf.Min(unlockedMines, 3) / 3f + Mathf.Min(autoMines, 2) / 2f) * 0.5f);
-                    progressLabel = $"Maden {Mathf.Min(unlockedMines, 3)}/3 · Otomatik Kazıcı {Mathf.Min(autoMines, 2)}/2";
-                    isReadyToClaim = unlockedMines >= 3 && autoMines >= 2;
+                    progressRatio = Mathf.Clamp01((Mathf.Min(researchLvls, 1) + Mathf.Min(autoMines, 4) / 4f) * 0.5f);
+                    progressLabel = $"AR-GE {Mathf.Min(researchLvls, 1)}/1 · Otomasyon {Mathf.Min(autoMines, 4)}/4";
+                    isReadyToClaim = researchLvls >= 1 && autoMines >= 4;
                     break;
                 case 6:
-                    progressRatio = Mathf.Clamp01(drones / 1f);
-                    progressLabel = $"Drone Deposundan Kazıcı Drone al ({drones}/1 drone)";
-                    isReadyToClaim = drones >= 1;
+                    progressRatio = Mathf.Clamp01(unlockedMines / 8f);
+                    progressLabel = $"İlk Gümüş Madenine ulaş ve aç ({Mathf.Min(unlockedMines, 8)}/8 maden)";
+                    isReadyToClaim = unlockedMines >= 8;
                     break;
                 case 7:
-                    progressRatio = Mathf.Clamp01((Mathf.Min(unlockedMines, 5) / 5f + Mathf.Min(researchLvls, 3) / 3f) * 0.5f);
-                    progressLabel = $"Maden {Mathf.Min(unlockedMines, 5)}/5 · AR-GE {Mathf.Min(researchLvls, 3)}/3";
-                    isReadyToClaim = unlockedMines >= 5 && researchLvls >= 3;
+                    progressRatio = Mathf.Clamp01((Mathf.Min(unlockedMines, 10) / 10f + Mathf.Min((float)soldSilver, 150f) / 150f) * 0.5f);
+                    progressLabel = $"Maden {Mathf.Min(unlockedMines, 10)}/10 · Gümüş {Math.Min(soldSilver, 150d):0}/150";
+                    isReadyToClaim = unlockedMines >= 10 && soldSilver >= 150d;
                     break;
                 case 8:
-                    progressRatio = Mathf.Clamp01((Mathf.Min(drones, 2) / 2f + Mathf.Min(planetPct, 50f) / 50f) * 0.5f);
-                    progressLabel = $"Drone {Mathf.Min(drones, 2)}/2 · Gezegen %{Mathf.Min(planetPct, 50f):0}/50";
-                    isReadyToClaim = drones >= 2 && planetPct >= 50f;
+                    progressRatio = Mathf.Clamp01((Mathf.Min(autoMines, 10) / 10f + Mathf.Min(planetPct, 100f) / 100f) * 0.5f);
+                    progressLabel = $"Otomasyon {Mathf.Min(autoMines, 10)}/10 · Harita %{planetPct:0}/100";
+                    isReadyToClaim = autoMines >= 10 && planetPct >= 99.5f;
                     break;
                 default:
-                    progressRatio = Mathf.Clamp01(planetPct / 100f);
-                    progressLabel = $"Gezegen tamamlama %{planetPct:0}/100";
-                    isReadyToClaim = planetPct >= 99.5f;
+                    progressRatio = rocketUnlocked ? 1f : Mathf.Clamp01(planetPct / 100f);
+                    progressLabel = rocketUnlocked ? "Geçiş Roketi açıldı!" : $"Harita %{planetPct:0} · Roketi 25.0K Cr ile aç";
+                    isReadyToClaim = rocketUnlocked;
                     break;
             }
         }
@@ -192,7 +192,9 @@ namespace AstroCore.Progression
             out int researchLvls,
             out int hits,
             out double soldCr,
-            out float planetPct)
+            out double soldSilver,
+            out float planetPct,
+            out bool rocketUnlocked)
         {
             if (cachedMines == null || cachedMines.Length == 0)
             {
@@ -215,9 +217,12 @@ namespace AstroCore.Progression
             researchLvls = ResearchManager.Instance != null ? ResearchManager.Instance.TotalResearchLevels : 0;
             hits = ColonyBaseController.Instance != null ? ColonyBaseController.Instance.TotalManualHits : 0;
             soldCr = ColonyBaseController.Instance != null ? ColonyBaseController.Instance.TotalPlayerSoldCredits : 0d;
+            soldSilver = ColonyBaseController.Instance != null ? ColonyBaseController.Instance.TotalSoldSilverOre : 0d;
             planetPct = PlanetManager.Instance != null
                 ? PlanetManager.Instance.GetCompletionRatio(PlanetManager.Instance.ActivePlanetId) * 100f
                 : 0f;
+            var pad = FindAnyObjectByType<LaunchpadStation>();
+            rocketUnlocked = pad != null && pad.IsWarpRocketUnlocked;
         }
     }
 }

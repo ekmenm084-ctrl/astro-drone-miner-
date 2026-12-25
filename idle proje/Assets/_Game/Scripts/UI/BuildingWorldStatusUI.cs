@@ -217,25 +217,38 @@ namespace AstroCore.UI
             }
             else if (launchpadStation != null)
             {
-                if (headerText != null) headerText.text = $"Kargo Roketi · Lv.{launchpadStation.Level}";
-                fill = launchpadStation.CargoFillRatio;
-                bool warpReady = PlanetManager.Instance != null && PlanetManager.Instance.IsActivePlanetLaunchReady();
+                float pRatio = PlanetManager.Instance != null ? PlanetManager.Instance.GetCompletionRatio(PlanetManager.Instance.ActivePlanetId) : 0f;
+                int pPct = pRatio >= 0.999f ? 100 : Mathf.FloorToInt(pRatio * 100f);
+                fill = pRatio;
 
                 if (launchpadStation.CurrentState == LaunchpadStation.RocketState.Launching)
                 {
+                    if (headerText != null) headerText.text = "Geçiş Roketi · KALKIŞ!";
                     fill = 1f;
                     barCol = new Color(1.00f, 0.80f, 0.22f, 1f);
-                    if (statusText != null) statusText.text = "▲ YÖRÜNGEYE İHRAÇ!";
+                    if (statusText != null) statusText.text = "▲ SONRAKİ GEZEGENE UÇULUYOR!";
                 }
-                else if (warpReady)
+                else if (!launchpadStation.IsPlanetCompleteForRocket)
                 {
-                    barCol = new Color(0.22f, 0.98f, 0.56f, 1f);
-                    if (statusText != null) statusText.text = $"Kargo: {launchpadStation.LoadedCargoValue.ToShortString()} · GEZEGEN %100!";
+                    if (headerText != null) headerText.text = $"Geçiş Roketi · Kilitli (%{pPct})";
+                    barCol = new Color(0.96f, 0.56f, 0.22f, 1f);
+                    if (statusText != null) statusText.text = $"Haritayı %100 bitir ({pPct}%) · Açılış: {launchpadStation.WarpRocketUnlockCost.ToShortString()} Cr";
+                }
+                else if (!launchpadStation.IsWarpRocketUnlocked)
+                {
+                    if (headerText != null) headerText.text = "Geçiş Roketi · %100 HAZIR!";
+                    fill = 1f;
+                    barCol = launchpadStation.CanUnlockWarpRocket()
+                        ? new Color(0.24f, 1.00f, 0.60f, 1f)
+                        : new Color(1.00f, 0.78f, 0.22f, 1f);
+                    if (statusText != null) statusText.text = $"Açmak için: {launchpadStation.WarpRocketUnlockCost.ToShortString()} Kredi ([F] / Tıkla)";
                 }
                 else
                 {
-                    barCol = new Color(0.32f, 0.78f, 1.00f, 1f);
-                    if (statusText != null) statusText.text = $"Kargo: {launchpadStation.LoadedCargoValue.ToShortString()} / {launchpadStation.MaxCargoValueCapacity.ToShortString()}";
+                    if (headerText != null) headerText.text = "Geçiş Roketi · UÇUŞA HAZIR!";
+                    fill = 1f;
+                    barCol = new Color(0.22f, 0.98f, 0.56f, 1f);
+                    if (statusText != null) statusText.text = ">> Sonraki Gezegene Uç! ([F] / Sol Tık)";
                 }
             }
             else if (colonyBase != null)

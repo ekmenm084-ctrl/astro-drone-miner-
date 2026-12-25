@@ -198,9 +198,9 @@ namespace AstroCore.UI
 
             if (!IsOpen) return;
 
-            double copper = baseCtrl != null ? baseCtrl.CarriedCopperOre : 0d;
             double iron = baseCtrl != null ? baseCtrl.CarriedIronOre : 0d;
             double sulfur = baseCtrl != null ? baseCtrl.CarriedSulfurOre : 0d;
+            double silver = baseCtrl != null ? baseCtrl.CarriedSilverOre : 0d;
             double packSellVal = baseCtrl != null ? baseCtrl.EstimatedBackpackSellCredits : 0d;
             double siloOre = baseCtrl != null ? baseCtrl.StoredBaseOre : 0d;
             double siloSellVal = baseCtrl != null ? baseCtrl.EstimatedSiloSellCredits : 0d;
@@ -219,11 +219,11 @@ namespace AstroCore.UI
 
             double sellMult = baseCtrl != null ? baseCtrl.EffectiveCreditSellMultiplier : 1d;
             if (copperRowText != null)
-                copperRowText.text = $"<color=#CE926D>BAKIR KRİSTALİ: {copper:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#DFAA56>{System.Math.Round(copper * ColonyBaseController.CopperCreditValue * sellMult):0} Kredi</color>";
+                copperRowText.text = $"<color=#9BB0C4>DEMİR MADENİ: {iron:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#DFAA56>{System.Math.Round(iron * ColonyBaseController.IronCreditValue * sellMult):0} Kredi</color>";
             if (ironRowText != null)
-                ironRowText.text = $"<color=#8DA8C2>DEMİR CEVHERİ: {iron:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#F3DC6B>{System.Math.Round(iron * ColonyBaseController.IronCreditValue * sellMult):0} Kredi + Altın</color>";
+                ironRowText.text = $"<color=#F8C832>KÜKÜRT MADENİ: {sulfur:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#F3DC6B>{System.Math.Round(sulfur * ColonyBaseController.SulfurCreditValue * sellMult):0} Kredi + Yakıt</color>";
             if (sulfurRowText != null)
-                sulfurRowText.text = $"<color=#F2CE42>SÜLFÜR KRİSTALİ: {sulfur:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#E8A938>{System.Math.Round(sulfur * ColonyBaseController.SulfurCreditValue * sellMult):0} Kredi + Yakıt</color>";
+                sulfurRowText.text = $"<color=#E6F2FF>GÜMÜŞ MADENİ: {silver:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#6BF2B0>{System.Math.Round(silver * ColonyBaseController.SilverCreditValue * sellMult):0} Kredi + Altın</color>";
 
             if (summaryFooterText != null)
             {

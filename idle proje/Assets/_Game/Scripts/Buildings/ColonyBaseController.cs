@@ -82,14 +82,16 @@ namespace AstroCore.Buildings
         private Vector2 pointerDownPos;
         private bool pointerOutsideUi;
 
-        private double carriedCopperOre;
         private double carriedIronOre;
         private double carriedSulfurOre;
-        private double storedCopperOre;
+        private double carriedSilverOre;
         private double storedIronOre;
         private double storedSulfurOre;
+        private double storedSilverOre;
         private double totalPlayerDepositedOre = 0d;
         private double totalPlayerSoldCredits = 0d;
+        private double totalSoldAllOre = 0d;
+        private double totalSoldSilverOre = 0d;
         private int totalManualHits;
         private int siloStorageLevel = 1;
         private float depositTickTimer;
@@ -101,10 +103,10 @@ namespace AstroCore.Buildings
         public bool IsHeroNearOutsideDoor { get; private set; }
         public MiningStation ActivePlayerMiningTarget => activePlayerMiningTarget;
         public float DoorOpenRatio => doorOpenRatio;
-        public double CarriedCopperOre => carriedCopperOre;
         public double CarriedIronOre => carriedIronOre;
         public double CarriedSulfurOre => carriedSulfurOre;
-        public double CarriedPlayerOre => carriedCopperOre + carriedIronOre + carriedSulfurOre;
+        public double CarriedSilverOre => carriedSilverOre;
+        public double CarriedPlayerOre => carriedIronOre + carriedSulfurOre + carriedSilverOre;
         public double MaxPlayerCarryOre
         {
             get
@@ -125,18 +127,21 @@ namespace AstroCore.Buildings
         }
         public bool IsBackpackFull => CarriedPlayerOre >= MaxPlayerCarryOre - 0.01d;
         public float BackpackFillRatio => Mathf.Clamp01((float)(CarriedPlayerOre / Math.Max(1d, MaxPlayerCarryOre)));
-        public const double CopperCreditValue = 3d;
-        public const double IronCreditValue = 6d;
-        public const double SulfurCreditValue = 11d;
+        // Çöl Gezegeni 3 Maden Ekonomi Kademesi: Demir (en düşük) < Kükürt (orta) < Gümüş (en yüksek)
+        public const double IronCreditValue = 2d;
+        public const double SulfurCreditValue = 8d;
+        public const double SilverCreditValue = 22d;
 
-        public double StoredCopperOre => storedCopperOre;
         public double StoredIronOre => storedIronOre;
         public double StoredSulfurOre => storedSulfurOre;
-        public double StoredBaseOre => storedCopperOre + storedIronOre + storedSulfurOre;
-        public double EstimatedBackpackSellCredits => Math.Round((carriedCopperOre * CopperCreditValue + carriedIronOre * IronCreditValue + carriedSulfurOre * SulfurCreditValue) * EffectiveCreditSellMultiplier);
-        public double EstimatedSiloSellCredits => Math.Round((storedCopperOre * CopperCreditValue + storedIronOre * IronCreditValue + storedSulfurOre * SulfurCreditValue) * EffectiveCreditSellMultiplier);
+        public double StoredSilverOre => storedSilverOre;
+        public double StoredBaseOre => storedIronOre + storedSulfurOre + storedSilverOre;
+        public double EstimatedBackpackSellCredits => Math.Round((carriedIronOre * IronCreditValue + carriedSulfurOre * SulfurCreditValue + carriedSilverOre * SilverCreditValue) * EffectiveCreditSellMultiplier);
+        public double EstimatedSiloSellCredits => Math.Round((storedIronOre * IronCreditValue + storedSulfurOre * SulfurCreditValue + storedSilverOre * SilverCreditValue) * EffectiveCreditSellMultiplier);
         public double TotalPlayerDepositedOre => totalPlayerDepositedOre;
         public double TotalPlayerSoldCredits => totalPlayerSoldCredits;
+        public double TotalSoldAllOre => totalSoldAllOre;
+        public double TotalSoldSilverOre => totalSoldSilverOre;
         public int TotalManualHits => totalManualHits;
         public double MaxBaseSiloOre => 250d * Math.Pow(1.22d, siloStorageLevel - 1);
         public int SiloStorageLevel => siloStorageLevel;
@@ -532,15 +537,25 @@ namespace AstroCore.Buildings
 
         public void ResetOres()
         {
-            carriedCopperOre = 0d;
             carriedIronOre = 0d;
             carriedSulfurOre = 0d;
-            storedCopperOre = 0d;
+            carriedSilverOre = 0d;
             storedIronOre = 0d;
             storedSulfurOre = 0d;
+            storedSilverOre = 0d;
             totalPlayerDepositedOre = 0d;
             totalPlayerSoldCredits = 0d;
+            totalSoldAllOre = 0d;
+            totalSoldSilverOre = 0d;
             totalManualHits = 0;
+            OnBaseStateChanged?.Invoke();
+        }
+
+        public void RestoreSoldTotals(double soldAll, double soldSilver, double soldCredits)
+        {
+            totalSoldAllOre = Math.Max(0d, soldAll);
+            totalSoldSilverOre = Math.Max(0d, soldSilver);
+            totalPlayerSoldCredits = Math.Max(0d, soldCredits);
             OnBaseStateChanged?.Invoke();
         }
 
@@ -580,9 +595,9 @@ namespace AstroCore.Buildings
                 return 0d;
             }
 
-            bool isSulfur = (targetMine.Resource != null && targetMine.Resource.name.Contains("Sulfur")) || targetMine.name.Contains("Sulfur");
-            bool isIron = !isSulfur && ((targetMine.Resource != null && targetMine.Resource.name.Contains("Iron")) || targetMine.name.Contains("02") || targetMine.name.Contains("Iron"));
-            string resName = targetMine.Resource != null ? targetMine.Resource.displayName : (isSulfur ? "Sülfür Kristali" : (isIron ? "Demir Cevheri" : "Bakır Kristali"));
+            bool isSilver = (targetMine.Resource != null && (targetMine.Resource.resourceId == "silver" || targetMine.Resource.name.Contains("Silver"))) || targetMine.name.Contains("Silver") || targetMine.name.Contains("Gumus");
+            bool isSulfur = !isSilver && ((targetMine.Resource != null && (targetMine.Resource.resourceId == "sulfur" || targetMine.Resource.name.Contains("Sulfur"))) || targetMine.name.Contains("Sulfur") || targetMine.name.Contains("Kukurt"));
+            string resName = targetMine.Resource != null ? targetMine.Resource.displayName : (isSilver ? "Gümüş Madeni" : (isSulfur ? "Kükürt Madeni" : "Demir Madeni"));
 
             double room = Math.Max(0d, MaxPlayerCarryOre - CarriedPlayerOre);
 
@@ -592,9 +607,9 @@ namespace AstroCore.Buildings
                 double collected = targetMine.CollectStoredOreDirect(room);
                 if (collected >= 1d)
                 {
-                    if (isSulfur) carriedSulfurOre += collected;
-                    else if (isIron) carriedIronOre += collected;
-                    else carriedCopperOre += collected;
+                    if (isSilver) carriedSilverOre += collected;
+                    else if (isSulfur) carriedSulfurOre += collected;
+                    else carriedIronOre += collected;
 
                     totalManualHits++;
                     if (IsBackpackFull)
@@ -624,9 +639,9 @@ namespace AstroCore.Buildings
             double addedToPack = Math.Min(room, Math.Max(1d, Math.Round(rawYield)));
             if (addedToPack <= 0.01d) return 0d;
 
-            if (isSulfur) carriedSulfurOre += addedToPack;
-            else if (isIron) carriedIronOre += addedToPack;
-            else carriedCopperOre += addedToPack;
+            if (isSilver) carriedSilverOre += addedToPack;
+            else if (isSulfur) carriedSulfurOre += addedToPack;
+            else carriedIronOre += addedToPack;
 
             totalManualHits++;
 
@@ -652,11 +667,11 @@ namespace AstroCore.Buildings
         /// <summary>
         /// Drone Maden Deposu gibi harici depolardan çantaya kapasite sınırına kadar tek tıkla cevher çeker.
         /// </summary>
-        public double CollectFromExternalDepot(double availCopper, double availIron, double availSulfur, out double takenCopper, out double takenIron, out double takenSulfur)
+        public double CollectFromExternalDepot(double availIron, double availSulfur, double availSilver, out double takenIron, out double takenSulfur, out double takenSilver)
         {
-            takenCopper = 0d;
             takenIron = 0d;
             takenSulfur = 0d;
+            takenSilver = 0d;
 
             if (IsBackpackFull)
             {
@@ -667,22 +682,22 @@ namespace AstroCore.Buildings
             double room = Math.Floor(Math.Max(0d, MaxPlayerCarryOre - CarriedPlayerOre));
             if (room < 1d) return 0d;
 
-            // Önce en değerli madenlerden başlayarak çek (Sülfür -> Demir -> Bakır)
+            // Önce en değerli madenden başlayarak çek (Gümüş -> Kükürt -> Demir)
+            takenSilver = Math.Min(room, Math.Floor(Math.Max(0d, availSilver)));
+            room -= takenSilver;
+
             takenSulfur = Math.Min(room, Math.Floor(Math.Max(0d, availSulfur)));
             room -= takenSulfur;
 
             takenIron = Math.Min(room, Math.Floor(Math.Max(0d, availIron)));
             room -= takenIron;
 
-            takenCopper = Math.Min(room, Math.Floor(Math.Max(0d, availCopper)));
-            room -= takenCopper;
-
-            double totalTaken = takenCopper + takenIron + takenSulfur;
+            double totalTaken = takenIron + takenSulfur + takenSilver;
             if (totalTaken < 1d) return 0d;
 
-            carriedCopperOre += takenCopper;
             carriedIronOre += takenIron;
             carriedSulfurOre += takenSulfur;
+            carriedSilverOre += takenSilver;
 
             if (IsBackpackFull)
             {
@@ -719,20 +734,20 @@ namespace AstroCore.Buildings
             double totalOre = StoredBaseOre;
             if (totalOre < 0.5d || EconomyManager.Instance == null) return 0;
 
-            double copper = storedCopperOre;
             double iron = storedIronOre;
             double sulfur = storedSulfurOre;
+            double silver = storedSilverOre;
 
-            storedCopperOre = 0d;
             storedIronOre = 0d;
             storedSulfurOre = 0d;
+            storedSilverOre = 0d;
 
-            double creditValue = Math.Max(3d, Math.Round((copper * CopperCreditValue + iron * IronCreditValue + sulfur * SulfurCreditValue) * EffectiveCreditSellMultiplier));
+            double creditValue = Math.Max(2d, Math.Round((iron * IronCreditValue + sulfur * SulfurCreditValue + silver * SilverCreditValue) * EffectiveCreditSellMultiplier));
             double sideMult = ResearchManager.Instance != null ? ResearchManager.Instance.SideCurrencyBonusMultiplier : 1d;
             double shardCharMult = CharacterManager.Instance != null ? CharacterManager.Instance.CrystalShardMultiplier : 1d;
-            double shardReward = Math.Floor(totalOre * 0.08d * shardCharMult * sideMult);
-            double goldReward = Math.Floor((iron + sulfur) * 0.08d * sideMult);
-            double fuelReward = Math.Floor(sulfur * 0.10d * sideMult);
+            double shardReward = Math.Floor((totalOre * 0.06d + silver * 0.14d) * shardCharMult * sideMult);
+            double goldReward = Math.Floor((silver * 0.16d + sulfur * 0.04d) * sideMult);
+            double fuelReward = Math.Floor(sulfur * 0.14d * sideMult);
 
             EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(creditValue));
             if (shardReward >= 1d)
@@ -748,14 +763,20 @@ namespace AstroCore.Buildings
                 EconomyManager.Instance.AddCurrency(CurrencyType.PlasmaFuel, new BigNumber(fuelReward));
             }
 
+            totalSoldAllOre += totalOre;
+            totalSoldSilverOre += silver;
+            totalPlayerSoldCredits += creditValue;
+
             if (Planets.PlanetManager.Instance != null)
             {
-                Planets.PlanetManager.Instance.RecordMinedProgress(totalOre);
+                Planets.PlanetManager.Instance.RecordMinedProgress(totalOre, silver);
             }
 
-            totalPlayerSoldCredits += creditValue;
-            string shardTxt = shardReward >= 1d ? $" ve +{shardReward:0} Kristal" : "";
-            OnGameplayToast?.Invoke($"SATILDI! +{creditValue:0} Kredi{shardTxt} bakiyene eklendi!", new Color(0.26f, 1.00f, 0.62f));
+            string extraTxt = "";
+            if (shardReward >= 1d) extraTxt += $" +{shardReward:0} Kr";
+            if (goldReward >= 1d) extraTxt += $" +{goldReward:0} Altın";
+            if (fuelReward >= 1d) extraTxt += $" +{fuelReward:0} Yakıt";
+            OnGameplayToast?.Invoke($"SATILDI! +{creditValue:0} Kredi{extraTxt} bakiyene eklendi!", new Color(0.26f, 1.00f, 0.62f));
             OnBaseStateChanged?.Invoke();
             return Mathf.RoundToInt((float)totalOre);
         }
@@ -806,23 +827,23 @@ namespace AstroCore.Buildings
             }
 
             double fraction = Mathf.Clamp01((float)(actualAmount / curTotal));
-            double movedCopper = carriedCopperOre * fraction;
             double movedIron = carriedIronOre * fraction;
             double movedSulfur = carriedSulfurOre * fraction;
+            double movedSilver = carriedSilverOre * fraction;
 
-            carriedCopperOre = Math.Max(0d, carriedCopperOre - movedCopper);
             carriedIronOre = Math.Max(0d, carriedIronOre - movedIron);
             carriedSulfurOre = Math.Max(0d, carriedSulfurOre - movedSulfur);
+            carriedSilverOre = Math.Max(0d, carriedSilverOre - movedSilver);
             if (CarriedPlayerOre < 0.05d)
             {
-                carriedCopperOre = 0d;
                 carriedIronOre = 0d;
                 carriedSulfurOre = 0d;
+                carriedSilverOre = 0d;
             }
 
-            storedCopperOre += movedCopper;
             storedIronOre += movedIron;
             storedSulfurOre += movedSulfur;
+            storedSilverOre += movedSilver;
             totalPlayerDepositedOre += actualAmount;
 
             Transform targetSilo = siloClusterAnchor;
@@ -849,7 +870,7 @@ namespace AstroCore.Buildings
             double room = Math.Max(0d, MaxBaseSiloOre - StoredBaseOre);
             if (room > 0.01d)
             {
-                storedCopperOre += Math.Min(room, added);
+                storedIronOre += Math.Min(room, added);
             }
             OnBaseStateChanged?.Invoke();
         }

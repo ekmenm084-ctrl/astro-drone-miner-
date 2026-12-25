@@ -238,7 +238,8 @@ namespace AstroCore.UI
                         Component target = null;
                         if (FirstPersonCrosshairUI.Instance != null)
                         {
-                            if (FirstPersonCrosshairUI.Instance.AimedDroneDepot != null) target = FirstPersonCrosshairUI.Instance.AimedDroneDepot;
+                            if (FirstPersonCrosshairUI.Instance.AimedLaunchpad != null) target = FirstPersonCrosshairUI.Instance.AimedLaunchpad;
+                            else if (FirstPersonCrosshairUI.Instance.AimedDroneDepot != null) target = FirstPersonCrosshairUI.Instance.AimedDroneDepot;
                             else if (FirstPersonCrosshairUI.Instance.AimedMine != null) target = FirstPersonCrosshairUI.Instance.AimedMine;
                         }
                         if (target == null)
@@ -388,7 +389,8 @@ namespace AstroCore.UI
             if (activeTarget == null) return;
 
             bool showBuyModes = !(activeTarget is MiningStation rawMine && !rawMine.HasAutomatedRig)
-                                && !(activeTarget is DroneHub);
+                                && !(activeTarget is DroneHub)
+                                && !(activeTarget is LaunchpadStation);
             SetBuyModeButtonsVisible(showBuyModes);
 
             if (activeTarget is ColonyBaseController baseCtrl)
@@ -479,7 +481,7 @@ namespace AstroCore.UI
                 }
                 else
                 {
-                    if (statsText != null) statsText.text = $"Depo: <color=#58F5FF>{depot.TotalStoredOre:0} / {depot.MaxStorageCapacity:0}</color>  |  Bakır:{depot.StoredCopperOre:0} · Demir:{depot.StoredIronOre:0} · Sülfür:{depot.StoredSulfurOre:0}";
+                    if (statsText != null) statsText.text = $"Depo: <color=#58F5FF>{depot.TotalStoredOre:0} / {depot.MaxStorageCapacity:0}</color>  |  Demir:{depot.StoredIronOre:0} · Kükürt:{depot.StoredSulfurOre:0} · Gümüş:{depot.StoredSilverOre:0}";
                     if (milestoneLabel != null) milestoneLabel.text = "Kazıcı dronelar açık madenleri kazıp bu depoya biriktirir; tek tıkla çantana çekip üste sat!";
                     if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(depot.FillRatio, 1f);
                 }
@@ -516,24 +518,33 @@ namespace AstroCore.UI
             }
             else if (activeTarget is LaunchpadStation padSt)
             {
-                if (titleText != null) titleText.text = $"KARGO ROKETİ RAMPASI  ·  LV.{padSt.Level}";
-                if (statsText != null) statsText.text = $"Yüklü Kargo: <color=#64FF9B>{padSt.LoadedCargoValue.ToShortString()}</color> / {padSt.MaxCargoValueCapacity.ToShortString()} Kredi";
+                float planetRatio = PlanetManager.Instance != null ? PlanetManager.Instance.GetCompletionRatio(PlanetManager.Instance.ActivePlanetId) : 0f;
+                int planetPct = planetRatio >= 0.999f ? 100 : Mathf.FloorToInt(planetRatio * 100f);
 
-                UpdateMilestoneBar(padSt.Level);
-                var q = padSt.GetUpgradeQuote(buyMode);
-                SetPrimaryButton($"▲ KAPASİTE (+{q.count})\n{q.cost.ToShortString()} Kredi", q.canAfford);
+                if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(Mathf.Clamp01(planetRatio), 1f);
 
-                bool warpReady = PlanetManager.Instance != null && PlanetManager.Instance.IsActivePlanetLaunchReady();
-                if (warpReady)
+                if (!padSt.IsPlanetCompleteForRocket)
                 {
-                    SetSecondaryButton("▲ SONRAKİ GEZEGENE\nWARP İLE UÇ!", true);
+                    if (titleText != null) titleText.text = "GEÇİŞ ROKETİ  ·  HARİTA %100 GEREKLİ";
+                    if (statsText != null) statsText.text = $"Harita Tamamlama: <color=#FFE066>%{planetPct}</color>  |  Açma Maliyeti: <color=#58F5FF>{padSt.WarpRocketUnlockCost.ToShortString()} Kredi</color>";
+                    if (milestoneLabel != null) milestoneLabel.text = "Tüm Demir, Kükürt ve Gümüş madenlerini açıp otomasyonları kurduktan sonra bu roket açılabilir!";
+                    SetPrimaryButton($"HARİTA %100 GEREKLİ\n(Şu an %{planetPct})", false);
+                    SetSecondaryButton(">> KAPAT", true);
                 }
-                else if (padSt.CurrentState == LaunchpadStation.RocketState.Loading && padSt.LoadedCargoValue > BigNumber.Zero)
+                else if (!padSt.IsWarpRocketUnlocked)
                 {
-                    SetSecondaryButton("▲ ROKETİ ŞİMDİ\nYÖRÜNGEYE FIRLAT", true);
+                    if (titleText != null) titleText.text = "GEÇİŞ ROKETİ  ·  HARİTA %100 TAMAMLANDI!";
+                    if (statsText != null) statsText.text = $"Durum: <color=#64FF9B>Açılmaya Hazır</color>  |  Geçiş Ücreti: <color=#FFE066>{padSt.WarpRocketUnlockCost.ToShortString()} Kredi</color>";
+                    if (milestoneLabel != null) milestoneLabel.text = "Haritayı %100 bitirdin! Büyük kredi karşılığında Geçiş Roketini aç ve sonraki gezegene uç!";
+                    SetPrimaryButton($"+ GEÇİŞ ROKETİNİ AÇ\n{padSt.WarpRocketUnlockCost.ToShortString()} Kredi", padSt.CanUnlockWarpRocket());
+                    SetSecondaryButton(">> KAPAT", true);
                 }
                 else
                 {
+                    if (titleText != null) titleText.text = "GEÇİŞ ROKETİ  ·  KALKIŞA HAZIR!";
+                    if (statsText != null) statsText.text = "Durum: <color=#64FF9B>Roket Açık</color>  |  Sonraki Hedef: <color=#58F5FF>Buzul Uydu (ICE-02)</color>";
+                    if (milestoneLabel != null) milestoneLabel.text = "Tüm sistemler hazır! Roketi ateşleyerek sonraki gezegene geçebilirsin!";
+                    SetPrimaryButton("▲ SONRAKİ GEZEGENE\nROKETLE UÇ!", padSt.CurrentState == LaunchpadStation.RocketState.Loading);
                     SetSecondaryButton(">> GALAKSİ\nHARİTASINI AÇ", true);
                 }
             }
@@ -612,7 +623,14 @@ namespace AstroCore.UI
             }
             else if (activeTarget is LaunchpadStation padSt)
             {
-                upgraded = padSt.TryUpgrade(buyMode);
+                if (!padSt.IsWarpRocketUnlocked)
+                {
+                    upgraded = padSt.TryUnlockWarpRocket();
+                }
+                else
+                {
+                    upgraded = padSt.TryLaunchToNextPlanet();
+                }
             }
             else if (activeTarget is DroneHub && UpgradeManager.Instance != null)
             {
@@ -684,14 +702,13 @@ namespace AstroCore.UI
             }
             else if (activeTarget is LaunchpadStation padSt)
             {
-                if (PlanetManager.Instance != null && PlanetManager.Instance.IsActivePlanetLaunchReady())
-                {
-                    PlanetManager.Instance.TryLaunchToNextPlanet();
-                    RefreshCardUI();
-                }
-                else if (!padSt.ForceImmediateLaunch())
+                if (padSt.IsWarpRocketUnlocked && padSt.IsPlanetCompleteForRocket)
                 {
                     UIManager.Instance?.ShowScreen(UIScreenType.GalaxyMap);
+                }
+                else
+                {
+                    CloseManual();
                 }
             }
             else if (activeTarget is DroneHub)

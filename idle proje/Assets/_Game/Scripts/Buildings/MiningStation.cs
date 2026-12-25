@@ -175,6 +175,7 @@ namespace AstroCore.Buildings
             SyncLockedBarrierVisual();
             TriggerPulse();
             OnInventoryChanged?.Invoke(this);
+            Planets.PlanetManager.Instance?.NotifyPlanetDevelopmentChanged();
             return true;
         }
 
@@ -191,6 +192,7 @@ namespace AstroCore.Buildings
             SyncLockedBarrierVisual();
             if (veinDepletion != null) veinDepletion.ResetFullIntegrity();
             OnInventoryChanged?.Invoke(this);
+            Planets.PlanetManager.Instance?.NotifyPlanetDevelopmentChanged();
         }
 
         public void ConfigureVisualAnimators(
@@ -244,6 +246,7 @@ namespace AstroCore.Buildings
             SyncAutomatedRigVisual();
             TriggerPulse();
             OnInventoryChanged?.Invoke(this);
+            Planets.PlanetManager.Instance?.NotifyPlanetDevelopmentChanged();
             return true;
         }
 
@@ -257,6 +260,7 @@ namespace AstroCore.Buildings
             }
             SyncAutomatedRigVisual();
             OnInventoryChanged?.Invoke(this);
+            Planets.PlanetManager.Instance?.NotifyPlanetDevelopmentChanged();
         }
 
         /// <summary>

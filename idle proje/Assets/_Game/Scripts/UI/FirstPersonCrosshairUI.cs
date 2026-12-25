@@ -33,6 +33,7 @@ namespace AstroCore.UI
 
         public MiningStation AimedMine { get; private set; }
         public DroneStorageDepot AimedDroneDepot { get; private set; }
+        public LaunchpadStation AimedLaunchpad { get; private set; }
         public Vector3 AimedHitPoint { get; private set; }
         public bool IsAimingBaseDoor { get; private set; }
         public bool IsAimingExitDoor { get; private set; }
@@ -99,6 +100,7 @@ namespace AstroCore.UI
         {
             AimedMine = null;
             AimedDroneDepot = null;
+            AimedLaunchpad = null;
             IsAimingBaseDoor = false;
             IsAimingExitDoor = false;
             IsAimingGlassSilos = false;
@@ -147,6 +149,12 @@ namespace AstroCore.UI
                             AimedHitPoint = hits[i].point;
                             return;
                         }
+                        if (cur.TryGetComponent<LaunchpadStation>(out var pad))
+                        {
+                            AimedLaunchpad = pad;
+                            AimedHitPoint = hits[i].point;
+                            return;
+                        }
                         if (cur.TryGetComponent<DroneStorageDepot>(out var depot))
                         {
                             AimedDroneDepot = depot;
@@ -176,7 +184,7 @@ namespace AstroCore.UI
             bool backpackFull = baseCtrl != null && baseCtrl.IsBackpackFull;
             bool hasCarriedOre = baseCtrl != null && baseCtrl.CarriedPlayerOre >= 0.5d;
 
-            bool hasInteractiveTarget = AimedMine != null || AimedDroneDepot != null || IsAimingBaseDoor || IsAimingExitDoor || IsAimingGlassSilos;
+            bool hasInteractiveTarget = AimedMine != null || AimedDroneDepot != null || AimedLaunchpad != null || IsAimingBaseDoor || IsAimingExitDoor || IsAimingGlassSilos;
             float baseScale = hasInteractiveTarget ? 1.34f : 1.0f;
             float pulseScale = baseScale + Mathf.Sin(hitPulseTimer * Mathf.PI) * 0.45f;
 
@@ -188,7 +196,25 @@ namespace AstroCore.UI
             Color targetCol = DotIdleColor;
             string prompt = null;
 
-            if (AimedDroneDepot != null)
+            if (AimedLaunchpad != null)
+            {
+                if (!AimedLaunchpad.IsPlanetCompleteForRocket)
+                {
+                    targetCol = DotWarnColor;
+                    prompt = $"Geçiş Roketi [KİLİTLİ]  ·  Önce Haritayı %100 Tamamla! (F)";
+                }
+                else if (!AimedLaunchpad.IsWarpRocketUnlocked)
+                {
+                    targetCol = AimedLaunchpad.CanUnlockWarpRocket() ? DotInteractColor : DotWarnColor;
+                    prompt = $"Geçiş Roketi [%100 HAZIR]  [Sol Tık / F: {AimedLaunchpad.WarpRocketUnlockCost.ToShortString()} Krediyle AÇ!]";
+                }
+                else
+                {
+                    targetCol = DotInteractColor;
+                    prompt = "Geçiş Roketi [AÇIK]  [Sol Tık / F: Sonraki Gezegene UÇ!]";
+                }
+            }
+            else if (AimedDroneDepot != null)
             {
                 if (AimedDroneDepot.TotalStoredOre >= 1d)
                 {

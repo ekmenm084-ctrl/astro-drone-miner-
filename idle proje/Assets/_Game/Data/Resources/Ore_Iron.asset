@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Ore_Iron
   m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.ResourceDefinitionSO
   resourceId: iron
-  displayName: Demir Cevheri
-  rawUnitValue: 6
-  refinedValueMultiplier: 1.9
-  crystalColor: {r: 0.75, g: 0.8, b: 0.85, a: 1}
+  displayName: Demir Madeni
+  rawUnitValue: 2
+  refinedValueMultiplier: 1.8
+  crystalColor: {r: 0.68, g: 0.74, b: 0.8, a: 1}

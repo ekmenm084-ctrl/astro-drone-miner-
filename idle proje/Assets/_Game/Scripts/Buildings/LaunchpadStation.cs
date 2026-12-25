@@ -2,6 +2,7 @@ using System;
 using AstroCore.Core;
 using AstroCore.Data;
 using AstroCore.Economy;
+using AstroCore.Planets;
 using UnityEngine;
 
 namespace AstroCore.Buildings
@@ -39,10 +40,60 @@ namespace AstroCore.Buildings
         private float pulseTimer;
         private Vector3 restLocalScale = Vector3.one;
 
+        [Header("Gezegen Geçiş Roketi Ayarları")]
+        [SerializeField] private double warpRocketUnlockCost = 25000d;
+        private bool isWarpRocketUnlocked;
+        private bool pendingPlanetWarpOnLiftoff;
+
+        public const double DefaultWarpRocketUnlockCost = 25000d;
+
         public BuildingConfigSO Config => config;
         public RocketState CurrentState => state;
         public BigNumber LoadedCargoValue => loadedCargoValue;
         public int Level => level;
+        public bool IsWarpRocketUnlocked => isWarpRocketUnlocked;
+        public BigNumber WarpRocketUnlockCost => new BigNumber(System.Math.Max(1000d, warpRocketUnlockCost));
+        public bool IsPlanetCompleteForRocket => PlanetManager.Instance != null && PlanetManager.Instance.IsActivePlanetLaunchReady();
+
+        public bool CanUnlockWarpRocket()
+        {
+            if (isWarpRocketUnlocked || !IsPlanetCompleteForRocket || EconomyManager.Instance == null) return false;
+            return EconomyManager.Instance.CanAfford(CurrencyType.GalacticCredits, WarpRocketUnlockCost);
+        }
+
+        public bool TryUnlockWarpRocket()
+        {
+            if (!CanUnlockWarpRocket()) return false;
+            if (!EconomyManager.Instance.TrySpend(CurrencyType.GalacticCredits, WarpRocketUnlockCost)) return false;
+
+            isWarpRocketUnlocked = true;
+            TriggerPulse();
+            ColonyBaseController.Instance?.ShowToast(
+                "GEÇİŞ ROKETİ AÇILDI! Artık sonraki gezegene uçuş başlatabilirsin!",
+                new Color(0.24f, 1.00f, 0.62f));
+            OnLaunchpadUpdated?.Invoke(this);
+            return true;
+        }
+
+        public bool TryLaunchToNextPlanet()
+        {
+            if (!IsPlanetCompleteForRocket || !isWarpRocketUnlocked) return false;
+            if (state != RocketState.Loading) return false;
+
+            pendingPlanetWarpOnLiftoff = true;
+            BeginLaunch();
+            TriggerPulse();
+            ColonyBaseController.Instance?.ShowToast(
+                "GEÇİŞ ROKETİ ATEŞLENDİ! Sonraki gezegene uçuluyor...",
+                new Color(0.32f, 0.96f, 1.00f));
+            return true;
+        }
+
+        public void SetWarpRocketUnlockedForRestore(bool unlocked)
+        {
+            isWarpRocketUnlocked = unlocked;
+            OnLaunchpadUpdated?.Invoke(this);
+        }
 
         public float CargoFillRatio
         {
@@ -169,6 +220,17 @@ namespace AstroCore.Buildings
             {
                 EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, soldValue);
                 EventBus.Publish(new CargoRocketLaunchedEvent(soldValue));
+            }
+
+            if (pendingPlanetWarpOnLiftoff)
+            {
+                pendingPlanetWarpOnLiftoff = false;
+                if (PlanetManager.Instance != null && PlanetManager.Instance.TryLaunchToNextPlanet())
+                {
+                    ColonyBaseController.Instance?.ShowToast(
+                        $"YENİ GEZEGENE ULAŞILDI: {PlanetManager.Instance.ActivePlanet?.displayName}!",
+                        new Color(0.26f, 1.00f, 0.68f));
+                }
             }
 
             state = RocketState.Returning;

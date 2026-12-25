@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Ore_Sulfur
   m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.ResourceDefinitionSO
   resourceId: sulfur
-  displayName: "S\xFClf\xFCr Kristali"
-  rawUnitValue: 11
-  refinedValueMultiplier: 2.1
-  crystalColor: {r: 1, g: 0.9, b: 0.15, a: 1}
+  displayName: "K\xFCk\xFCrt Madeni"
+  rawUnitValue: 8
+  refinedValueMultiplier: 2
+  crystalColor: {r: 1, g: 0.78, b: 0.12, a: 1}

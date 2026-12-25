@@ -789,6 +789,29 @@ namespace AstroCore.Characters
                             else if (boundBase.StoredBaseOre >= 0.5d) boundBase.SellAndProcessStoredSiloOre();
                             return;
                         }
+                        if (cur.TryGetComponent<LaunchpadStation>(out var clickedPad))
+                        {
+                            if (!clickedPad.IsPlanetCompleteForRocket)
+                            {
+                                boundBase?.ShowToast("GEÇİŞ ROKETİ KİLİTLİ! Önce tüm Demir, Kükürt ve Gümüş madenleriyle haritayı %100 bitir!", new Color(1.00f, 0.68f, 0.22f));
+                            }
+                            else if (!clickedPad.IsWarpRocketUnlocked)
+                            {
+                                if (clickedPad.TryUnlockWarpRocket())
+                                {
+                                    SaveSystem.SaveManager.Instance?.SaveNow();
+                                }
+                                else
+                                {
+                                    boundBase?.ShowToast($"Geçiş Roketini açmak için {clickedPad.WarpRocketUnlockCost.ToShortString()} Kredi gerekiyor!", new Color(1.00f, 0.72f, 0.22f));
+                                }
+                            }
+                            else
+                            {
+                                clickedPad.TryLaunchToNextPlanet();
+                            }
+                            return;
+                        }
                         if (cur.TryGetComponent<DroneStorageDepot>(out var clickedDepot))
                         {
                             float distDepot = Vector3.Distance(transform.position, clickedDepot.transform.position);
@@ -1015,6 +1038,29 @@ namespace AstroCore.Characters
                         else if (crosshair.IsAimingExitDoor && boundBase != null)
                         {
                             boundBase.ExitBaseThroughDoor();
+                        }
+                        else if (crosshair.AimedLaunchpad != null)
+                        {
+                            if (!crosshair.AimedLaunchpad.IsPlanetCompleteForRocket)
+                            {
+                                boundBase?.ShowToast("GEÇİŞ ROKETİ KİLİTLİ! Önce haritayı %100 tamamla!", new Color(1.00f, 0.68f, 0.22f));
+                            }
+                            else if (!crosshair.AimedLaunchpad.IsWarpRocketUnlocked)
+                            {
+                                if (crosshair.AimedLaunchpad.TryUnlockWarpRocket())
+                                {
+                                    crosshair.TriggerHitConfirmPulse();
+                                    SaveSystem.SaveManager.Instance?.SaveNow();
+                                }
+                                else
+                                {
+                                    boundBase?.ShowToast($"Geçiş Roketini açmak için {crosshair.AimedLaunchpad.WarpRocketUnlockCost.ToShortString()} Kredi gerekiyor!", new Color(1.00f, 0.72f, 0.22f));
+                                }
+                            }
+                            else if (crosshair.AimedLaunchpad.TryLaunchToNextPlanet())
+                            {
+                                crosshair.TriggerHitConfirmPulse();
+                            }
                         }
                         else if (crosshair.AimedDroneDepot != null)
                         {

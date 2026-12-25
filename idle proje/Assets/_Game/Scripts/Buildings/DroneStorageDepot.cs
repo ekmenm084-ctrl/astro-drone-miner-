@@ -28,18 +28,18 @@ namespace AstroCore.Buildings
 
         private readonly List<MiningDroneUnit> activeDrones = new List<MiningDroneUnit>(MaxMiningDrones);
         private MiningStation[] cachedMines;
-        private double storedCopperOre;
         private double storedIronOre;
         private double storedSulfurOre;
+        private double storedSilverOre;
         private float pulseTimer;
         private Vector3 restLocalScale = Vector3.one;
         private int rrMineCursor;
 
         public int ActiveDroneCount => activeDrones.Count;
-        public double StoredCopperOre => storedCopperOre;
         public double StoredIronOre => storedIronOre;
         public double StoredSulfurOre => storedSulfurOre;
-        public double TotalStoredOre => storedCopperOre + storedIronOre + storedSulfurOre;
+        public double StoredSilverOre => storedSilverOre;
+        public double TotalStoredOre => storedIronOre + storedSulfurOre + storedSilverOre;
         public double MaxStorageCapacity
         {
             get
@@ -146,12 +146,12 @@ namespace AstroCore.Buildings
             double added = Math.Min(room, Math.Floor(amount));
             if (added < 1d) return;
 
-            bool isSulfur = sourceMine != null && ((sourceMine.Resource != null && sourceMine.Resource.name.Contains("Sulfur")) || sourceMine.name.Contains("Sulfur"));
-            bool isIron = !isSulfur && sourceMine != null && ((sourceMine.Resource != null && sourceMine.Resource.name.Contains("Iron")) || sourceMine.name.Contains("02") || sourceMine.name.Contains("Iron"));
+            bool isSilver = sourceMine != null && ((sourceMine.Resource != null && (sourceMine.Resource.resourceId == "silver" || sourceMine.Resource.name.Contains("Silver"))) || sourceMine.name.Contains("Silver") || sourceMine.name.Contains("Gumus"));
+            bool isSulfur = !isSilver && sourceMine != null && ((sourceMine.Resource != null && (sourceMine.Resource.resourceId == "sulfur" || sourceMine.Resource.name.Contains("Sulfur"))) || sourceMine.name.Contains("Sulfur") || sourceMine.name.Contains("Kukurt"));
 
-            if (isSulfur) storedSulfurOre += added;
-            else if (isIron) storedIronOre += added;
-            else storedCopperOre += added;
+            if (isSilver) storedSilverOre += added;
+            else if (isSulfur) storedSulfurOre += added;
+            else storedIronOre += added;
 
             TriggerPulse();
             OnDepotStateChanged?.Invoke();
@@ -191,18 +191,18 @@ namespace AstroCore.Buildings
             }
 
             double taken = baseCtrl.CollectFromExternalDepot(
-                storedCopperOre,
                 storedIronOre,
                 storedSulfurOre,
-                out double tCopper,
+                storedSilverOre,
                 out double tIron,
-                out double tSulfur);
+                out double tSulfur,
+                out double tSilver);
 
             if (taken >= 1d)
             {
-                storedCopperOre = Math.Max(0d, storedCopperOre - tCopper);
                 storedIronOre = Math.Max(0d, storedIronOre - tIron);
                 storedSulfurOre = Math.Max(0d, storedSulfurOre - tSulfur);
+                storedSilverOre = Math.Max(0d, storedSilverOre - tSilver);
                 TriggerPulse();
                 OnDepotStateChanged?.Invoke();
             }
@@ -233,7 +233,7 @@ namespace AstroCore.Buildings
             return fallback;
         }
 
-        public void RestoreDronesAndStorage(int droneCount, double copper, double iron, double sulfur)
+        public void RestoreDronesAndStorage(int droneCount, double iron, double sulfur, double silver)
         {
             for (int i = activeDrones.Count - 1; i >= 0; i--)
             {
@@ -241,9 +241,9 @@ namespace AstroCore.Buildings
             }
             activeDrones.Clear();
 
-            storedCopperOre = Math.Max(0d, copper);
             storedIronOre = Math.Max(0d, iron);
             storedSulfurOre = Math.Max(0d, sulfur);
+            storedSilverOre = Math.Max(0d, silver);
 
             int clamped = Mathf.Clamp(droneCount, 0, MaxMiningDrones);
             for (int i = 0; i < clamped; i++)

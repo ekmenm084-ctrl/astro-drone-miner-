@@ -281,6 +281,9 @@ namespace AstroCore.EditorTools
         public static void UpgradeColonyBuildingsInScene(Scene scene, Dictionary<string, Material> m)
         {
             cachedAutoMinerPrefab = null;
+            cachedOrePrefabs[0] = null;
+            cachedOrePrefabs[1] = null;
+            cachedOrePrefabs[2] = null;
             Dictionary<string, Mesh> meshes = ColonyHabitatMeshBuilder.BuildOrLoadAllMeshes();
 
             DroneHub hub = Object.FindAnyObjectByType<DroneHub>();
@@ -291,151 +294,119 @@ namespace AstroCore.EditorTools
             // 1. ANA İÇİNE GİRİLEBİLİR MODERN ÜS (Resim 1, 2 ve 3 ile Birebir!)
             BuildWalkInColonyBase(scene, m, meshes, hub, refinery);
 
-            // 2. Dış Sahadaki 2 Ana Maden + Haritanın Çeşitli Yerlerine Rastgele Dağıtılmış 10 Gerçekçi Maden (Toplam 12 Maden, 5x Ölçek)
+            // 2. ÇÖL GEZEGENİ (DESERT-01): SADECE 3 MADEN KADEMESİ (Demir -> Kükürt -> Gümüş), Toplam 10 Maden Yatağı!
+            // Değer arttıkça bulunma ve ulaşma mesafesi/maliyeti kademeli artar.
             Transform colonyRoot = hub != null && hub.transform.parent != null
                 ? hub.transform.parent
                 : GameObject.Find("--- COLONY BUILDINGS & DRONES ---")?.transform;
 
-            // Eski ekstra rastgele madenleri temizle (01 ve 02 korunur, 03..12 taze rastgele konumlarla kurulur)
-            var coreMines = new List<MiningStation>();
+            // Eski tüm madenleri temizle; 10 adet 3-kademeli (4 Demir, 3 Kükürt, 3 Gümüş) maden yatağını temiz kur!
             foreach (MiningStation existingMine in mines)
             {
-                if (existingMine == null) continue;
-                if (existingMine.name == "MiningStation_01_Copper" || existingMine.name == "MiningStation_02_Iron")
-                {
-                    coreMines.Add(existingMine);
-                }
-                else
+                if (existingMine != null)
                 {
                     Object.DestroyImmediate(existingMine.gameObject);
                 }
             }
 
             BuildingConfigSO miningCfg = AssetDatabase.LoadAssetAtPath<BuildingConfigSO>("Assets/_Game/Data/Buildings/Building_MiningStation.asset");
-            ResourceDefinitionSO copperRes = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Copper.asset");
-            ResourceDefinitionSO ironRes = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Iron.asset");
+            ResourceDefinitionSO ironRes   = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Iron.asset");
             ResourceDefinitionSO sulfurRes = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Sulfur.asset");
-            ResourceDefinitionSO[] orePool = { copperRes, ironRes, sulfurRes };
+            ResourceDefinitionSO silverRes = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Silver.asset");
 
-            var allActiveMines = new List<MiningStation>(24);
-
-            foreach (MiningStation mine in coreMines)
-            {
-                bool second = mine.name.Contains("02") || mine.transform.position.x > 0f;
-                Vector3 rawSpot = (second ? new Vector3(7.4f, 0f, -5.6f) : new Vector3(-7.6f, 0f, -5.4f)) * StructureScale;
-                Vector3 surfNormal = SphericalPlanetMath.GetSurfaceNormal(rawSpot);
-                mine.transform.position = SphericalPlanetMath.GetSurfacePointFromNormal(surfNormal, -0.18f);
-                mine.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(surfNormal, second ? -24f : 24f);
-                mine.transform.localScale = Vector3.one * StructureScale;
-                RebuildMiningStationVisuals(mine, m, meshes, second ? 1 : 0);
-                allActiveMines.Add(mine);
-            }
-
-            // Küre yüzeyinin her yarımküresine (Kuzey, Ekvator, Güney Kutbu) rastgele dağılmış 22 gerçekçi maden kuyusu (Toplam 24 Maden!)
             var mineRng = new System.Random(System.Environment.TickCount ^ 0x2F71D3);
-            const int extraMineCount = 22;
-            for (int idx = 0; idx < extraMineCount; idx++)
+
+            // 10 Maden Yatağı Spesifikasyonu: (Tier: 0=Demir, 1=Kükürt, 2=Gümüş | minDist, maxDist | unlockCost | rigCost | veinIntegrity)
+            var mineSpecs = new (int tier, string suffix, ResourceDefinitionSO res, Vector3? fixedRawSpot, float minDist, float maxDist, double unlockCost, double rigCost, float integrity)[]
             {
-                if (!TrySampleClearSphereDirection(mineRng, featureRadius: 25f, out Vector3 mineDir))
+                // Kademe 1: DEMİR (4 Yatak — Üsse en yakın, başlangıçta çok düşük gelir 2 Cr/adet)
+                (0, "Iron",   ironRes,   new Vector3(-7.6f, 0f, -5.4f) * StructureScale,  0f,   0f,      0d,   300d, 120f),
+                (0, "Iron",   ironRes,   new Vector3( 7.4f, 0f, -5.6f) * StructureScale,  0f,   0f,    160d,   450d, 140f),
+                (0, "Iron",   ironRes,   null,                                            62f,  95f,   320d,   650d, 160f),
+                (0, "Iron",   ironRes,   null,                                            82f, 118f,   550d,   900d, 180f),
+                // Kademe 2: KÜKÜRT (3 Yatak — Orta mesafe, daha değerli 8 Cr/adet + Yakıt)
+                (1, "Sulfur", sulfurRes, null,                                           130f, 172f,  1000d,  1500d, 220f),
+                (1, "Sulfur", sulfurRes, null,                                           165f, 208f,  1800d,  2400d, 250f),
+                (1, "Sulfur", sulfurRes, null,                                           198f, 245f,  3000d,  3600d, 280f),
+                // Kademe 3: GÜMÜŞ (3 Yatak — En uzak ve en nadir, tüm otomasyon ve roket için 22 Cr/adet + Altın)
+                (2, "Silver", silverRes, null,                                           255f, 315f,  5200d,  6000d, 320f),
+                (2, "Silver", silverRes, null,                                           300f, 362f,  8500d,  9500d, 360f),
+                (2, "Silver", silverRes, null,                                           342f, 412f, 14000d, 14000d, 400f),
+            };
+
+            var orderedMines = new List<MiningStation>(mineSpecs.Length);
+
+            for (int k = 0; k < mineSpecs.Length; k++)
+            {
+                var spec = mineSpecs[k];
+                Vector3 mineDir;
+                float yaw;
+
+                if (spec.fixedRawSpot.HasValue)
                 {
-                    continue;
+                    mineDir = SphericalPlanetMath.GetSurfaceNormal(spec.fixedRawSpot.Value);
+                    yaw = k == 0 ? 24f : -24f;
+                }
+                else if (TrySampleClearSphereDirectionInRange(mineRng, featureRadius: 24f, spec.minDist, spec.maxDist, out Vector3 bandDir))
+                {
+                    mineDir = bandDir;
+                    yaw = (float)(mineRng.NextDouble() * 360.0);
+                }
+                else
+                {
+                    TrySampleClearSphereDirection(mineRng, featureRadius: 22f, out mineDir);
+                    yaw = (float)(mineRng.NextDouble() * 360.0);
                 }
 
                 Vector3 spawnPos = SphericalPlanetMath.GetSurfacePointFromNormal(mineDir, -0.18f);
                 OccupiedSphereFeatures.Add(new Vector4(spawnPos.x, spawnPos.y, spawnPos.z, 28f));
 
-                int variant = idx % 3; // 0: Bakır, 1: Demir, 2: Sülfür
-                ResourceDefinitionSO res = orePool[variant] != null ? orePool[variant] : copperRes;
-                string suffix = variant == 0 ? "Copper" : (variant == 1 ? "Iron" : "Sulfur");
-
-                var mineGo = new GameObject($"MiningStation_{idx + 3:00}_{suffix}");
+                var mineGo = new GameObject($"MiningStation_{k + 1:00}_{spec.suffix}");
                 if (colonyRoot != null) mineGo.transform.SetParent(colonyRoot, false);
                 mineGo.transform.position = spawnPos;
-                mineGo.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(mineDir, (float)(mineRng.NextDouble() * 360.0));
+                mineGo.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(mineDir, yaw);
                 mineGo.transform.localScale = Vector3.one * StructureScale;
 
-                var newMine = mineGo.AddComponent<MiningStation>();
-                mineGo.AddComponent<Mining.OreVeinDepletion>();
+                var ms = mineGo.AddComponent<MiningStation>();
+                var dep = mineGo.AddComponent<Mining.OreVeinDepletion>();
 
-                RebuildMiningStationVisuals(newMine, m, meshes, variant);
+                RebuildMiningStationVisuals(ms, m, meshes, spec.tier);
 
-                var mSo = new SerializedObject(newMine);
-                mSo.FindProperty("config").objectReferenceValue = miningCfg;
-                mSo.FindProperty("resourceDefinition").objectReferenceValue = res;
-                mSo.FindProperty("level").intValue = 1;
-                mSo.FindProperty("isUnlocked").boolValue = false;
-                mSo.FindProperty("droneHoverPoint").objectReferenceValue = mineGo.transform.Find("DroneHoverPoint");
-                mSo.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(newMine);
-
-                allActiveMines.Add(newMine);
-            }
-
-            // 2b. KADEMELİ VE SIRALI MADEN AÇILIM ZİNCİRİ (Yalnızca 1. Bakır Damarı açık başlar!)
-            // 1. Bakır (120 rezerv x 3 Kr = 360 Kr) -> 2. Demir kilidini açmak 300 Kredi (tam ilk madenden kazanılır!)
-            // Kalan tüm madenler üsse yakınlık sırasına göre kademeli kilit maliyetleriyle zincirlenir!
-            var orderedMines = new List<MiningStation>(allActiveMines.Count);
-            MiningStation starter01 = allActiveMines.Find(x => x != null && x.name == "MiningStation_01_Copper");
-            MiningStation second02 = allActiveMines.Find(x => x != null && x.name == "MiningStation_02_Iron");
-            if (starter01 != null) orderedMines.Add(starter01);
-            if (second02 != null) orderedMines.Add(second02);
-
-            var remainingMines = new List<MiningStation>();
-            foreach (MiningStation ms in allActiveMines)
-            {
-                if (ms == null || ms == starter01 || ms == second02) continue;
-                remainingMines.Add(ms);
-            }
-            remainingMines.Sort((a, b) =>
-                Vector3.Distance(a.transform.position, BaseWorldOrigin)
-                    .CompareTo(Vector3.Distance(b.transform.position, BaseWorldOrigin)));
-            orderedMines.AddRange(remainingMines);
-
-            for (int k = 0; k < orderedMines.Count; k++)
-            {
-                MiningStation ms = orderedMines[k];
                 bool startUnlocked = (k == 0);
-                double unlockCost = k switch
-                {
-                    0 => 0d,
-                    1 => 300d,
-                    2 => 650d,
-                    3 => 1150d,
-                    4 => 1850d,
-                    _ => System.Math.Round(1850d * System.Math.Pow(1.38d, k - 4) / 50d) * 50d
-                };
-                double rigBuildCost = k switch
-                {
-                    0 => 500d,
-                    1 => 950d,
-                    _ => System.Math.Round(1200d * System.Math.Pow(1.32d, k - 2) / 50d) * 50d
-                };
-                float veinIntegrity = k == 0 ? 120f : (140f + (k - 1) * 15f);
                 MiningStation prereq = k > 0 ? orderedMines[k - 1] : null;
                 GameObject lockBarrier = ms.transform.Find("LockedBarrierVisual")?.gameObject;
+                Transform oreVisualRoot = ms.transform.Find("OreDepositVisual");
 
-                ms.ConfigureProgression(k, startUnlocked, unlockCost, prereq, lockBarrier);
+                ms.ConfigureProgression(k, startUnlocked, spec.unlockCost, prereq, lockBarrier);
 
-                var dep = ms.GetComponent<Mining.OreVeinDepletion>();
-                if (dep == null) dep = ms.gameObject.AddComponent<Mining.OreVeinDepletion>();
-                dep.ConfigureDepletion(veinIntegrity, regenDelay: 6f, percentPerSec: 0.025f);
+                dep.ConfigureDepletion(spec.integrity, regenDelay: 6f, percentPerSec: 0.025f);
                 var depSo = new SerializedObject(dep);
-                depSo.FindProperty("maxIntegrity").floatValue = veinIntegrity;
+                depSo.FindProperty("maxIntegrity").floatValue = spec.integrity;
                 depSo.FindProperty("regenerationDelaySeconds").floatValue = 6f;
                 depSo.FindProperty("regenPercentPerSecond").floatValue = 0.025f;
+                if (oreVisualRoot != null)
+                {
+                    depSo.FindProperty("feedbackTransform").objectReferenceValue = oreVisualRoot;
+                }
                 depSo.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(dep);
 
                 var mSo = new SerializedObject(ms);
+                mSo.FindProperty("config").objectReferenceValue = miningCfg;
+                mSo.FindProperty("resourceDefinition").objectReferenceValue = spec.res;
+                mSo.FindProperty("level").intValue = 1;
                 mSo.FindProperty("isUnlocked").boolValue = startUnlocked;
                 mSo.FindProperty("mineOrderIndex").intValue = k;
-                mSo.FindProperty("unlockCostCredits").doubleValue = unlockCost;
+                mSo.FindProperty("unlockCostCredits").doubleValue = spec.unlockCost;
                 mSo.FindProperty("prerequisiteMine").objectReferenceValue = prereq;
                 mSo.FindProperty("lockedBarrierVisualRoot").objectReferenceValue = lockBarrier;
-                mSo.FindProperty("rigBuildCostCredits").doubleValue = rigBuildCost;
+                mSo.FindProperty("rigBuildCostCredits").doubleValue = spec.rigCost;
                 mSo.FindProperty("veinDepletion").objectReferenceValue = dep;
+                mSo.FindProperty("droneHoverPoint").objectReferenceValue = mineGo.transform.Find("DroneHoverPoint");
                 mSo.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(ms);
+
+                orderedMines.Add(ms);
             }
 
             if (hub != null)
@@ -1311,6 +1282,46 @@ namespace AstroCore.EditorTools
             return new Vector3(s * Mathf.Cos(phi), u, s * Mathf.Sin(phi));
         }
 
+        private static bool TrySampleClearSphereDirectionInRange(
+            System.Random rng,
+            float featureRadius,
+            float minDistFromBase,
+            float maxDistFromBase,
+            out Vector3 clearDir)
+        {
+            for (int attempt = 0; attempt < 260; attempt++)
+            {
+                Vector3 dir = SampleRandomUnitSphere(rng);
+                Vector3 candidatePos = SphericalPlanetMath.GetSurfacePointFromNormal(dir, 0f);
+                float distBase = Vector3.Distance(candidatePos, BaseWorldOrigin);
+                if (distBase < minDistFromBase || distBase > maxDistFromBase) continue;
+
+                bool overlaps = false;
+                for (int i = 0; i < OccupiedSphereFeatures.Count; i++)
+                {
+                    Vector4 occ = OccupiedSphereFeatures[i];
+                    float dx = candidatePos.x - occ.x;
+                    float dy = candidatePos.y - occ.y;
+                    float dz = candidatePos.z - occ.z;
+                    float minD = featureRadius + occ.w;
+                    if (dx * dx + dy * dy + dz * dz < minD * minD)
+                    {
+                        overlaps = true;
+                        break;
+                    }
+                }
+
+                if (!overlaps)
+                {
+                    clearDir = dir;
+                    return true;
+                }
+            }
+
+            clearDir = Vector3.down;
+            return false;
+        }
+
         private static bool TrySampleClearSphereDirection(System.Random rng, float featureRadius, out Vector3 clearDir)
         {
             for (int attempt = 0; attempt < 90; attempt++)
@@ -1459,30 +1470,34 @@ namespace AstroCore.EditorTools
                 hover.localPosition = new Vector3(0f, 2.75f, 0f);
             }
 
-            Material crystalMat = oreVariant == 1 ? m["GlowGold"] : (oreVariant == 2 ? m["GlowOrange"] : m["GlowCyan"]);
-            Material secondaryCrystalMat = oreVariant == 1 ? m["GlowViolet"] : (oreVariant == 2 ? m["GlowGold"] : m["GlowEmerald"]);
-            Material accentMat = oreVariant == 1 ? m["HabitatCobalt"] : (oreVariant == 2 ? m["RocketCrimson"] : m["HabitatOrange"]);
+            // oreVariant: 0 = Demir (Iron), 1 = Kükürt (Sulfur), 2 = Gümüş (Silver)
+            Material rimMat = oreVariant == 1 ? m["GlowGold"] : (oreVariant == 2 ? m["GlowCyan"] : m["AlloySilver"]);
 
-            // 1. Doğal Katmanlı Krater Çukuru & Kaya Damarı Tabanı (Gerçekçi Jeolojik Görünüm)
-            Prim("CraterRimOuter", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.05f, 0f), Vector3.zero, new Vector3(3.65f, 0.06f, 3.65f), m["CanyonShadow"]);
-            Prim("PadOuter", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.09f, 0f), Vector3.zero, new Vector3(3.25f, 0.07f, 3.25f), m["DarkBasalt"]);
-            Prim("PadNeonRim", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.13f, 0f), Vector3.zero, new Vector3(2.96f, 0.035f, 2.96f), crystalMat);
-            Prim("OreCraterBed", PrimitiveType.Cylinder, mine.transform, new Vector3(-0.18f, 0.15f, 0.14f), Vector3.zero, new Vector3(2.45f, 0.04f, 2.45f), m["CraterDeep"]);
+            // 1. Doğal Zemin Halkası
+            Prim("CraterRimOuter", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.04f, 0f), Vector3.zero, new Vector3(3.55f, 0.05f, 3.55f), m["CanyonShadow"]);
+            Prim("PadNeonRim",     PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.08f, 0f), Vector3.zero, new Vector3(3.15f, 0.03f, 3.15f), rimMat);
 
-            // Doğal çok katmanlı kaya oluşumu + çevre taşları
-            MeshPart("RockMound_Main", meshes["BevelBox_Soft"], mine.transform, new Vector3(-0.32f, 0.30f, 0.22f), new Vector3(4f, 22f, -3f), new Vector3(2.15f, 0.52f, 1.92f), m["CanyonRock"]);
-            MeshPart("RockMound_Back", meshes["BevelBox_Soft"], mine.transform, new Vector3(-0.68f, 0.44f, 0.45f), new Vector3(-8f, 54f, 6f), new Vector3(1.32f, 0.68f, 1.18f), m["CanyonShadow"]);
-            MeshPart("RockMound_Side", meshes["BevelBox_Soft"], mine.transform, new Vector3( 0.25f, 0.26f, 0.68f), new Vector3(6f, -32f, -5f), new Vector3(1.12f, 0.40f, 0.96f), m["CanyonRock"]);
-            MeshPart("OreBoulder_A", meshes["BevelBox_Soft"], mine.transform, new Vector3(-1.22f, 0.22f, -0.68f), new Vector3(12f, 18f, 8f), new Vector3(0.55f, 0.34f, 0.48f), m["CanyonShadow"]);
-            MeshPart("OreBoulder_B", meshes["BevelBox_Soft"], mine.transform, new Vector3( 1.05f, 0.20f,  0.88f), new Vector3(-10f, 70f, 4f), new Vector3(0.48f, 0.28f, 0.44f), m["CanyonRock"]);
+            // 2. YENİ 1:1 BLENDER MADEN MODELLERİ (demir.blend / kükürt.blend / gümüş.blend)
+            GameObject orePrefab = EnsureBlenderOrePrefab(oreVariant);
+            var oreVisualRoot = new GameObject("OreDepositVisual");
+            oreVisualRoot.transform.SetParent(mine.transform, false);
+            oreVisualRoot.transform.localPosition = new Vector3(-0.18f, 0.06f, 0.14f);
+            oreVisualRoot.transform.localRotation = Quaternion.identity;
+            oreVisualRoot.transform.localScale = Vector3.one;
 
-            // 2. Zengin Çoklu Kristal Damarı Kümesi (6 Asimetrik Kristal)
-            MeshPart("Crystal_Tall",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.48f, 0.36f,  0.24f), new Vector3(10f, 25f, -8f),   new Vector3(1.68f, 2.65f, 1.68f), crystalMat);
-            MeshPart("Crystal_Mid",   meshes["CrystalChunk"], mine.transform, new Vector3(-0.04f, 0.34f,  0.58f), new Vector3(-14f, 48f, 12f), new Vector3(1.28f, 1.92f, 1.28f), crystalMat);
-            MeshPart("Crystal_Side",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.84f, 0.32f, -0.14f), new Vector3(16f, -20f, 18f), new Vector3(1.12f, 1.48f, 1.12f), secondaryCrystalMat);
-            MeshPart("Crystal_Back",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.56f, 0.42f,  0.66f), new Vector3(-18f, 85f, -12f),new Vector3(1.05f, 1.65f, 1.05f), secondaryCrystalMat);
-            MeshPart("Crystal_LowA",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.22f, 0.28f, -0.32f), new Vector3(24f, 15f, -18f), new Vector3(0.86f, 1.15f, 0.86f), crystalMat);
-            MeshPart("Crystal_LowB",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.98f, 0.28f,  0.38f), new Vector3(-12f, -55f, 22f),new Vector3(0.78f, 1.02f, 0.78f), crystalMat);
+            if (orePrefab != null)
+            {
+                var oreInst = (GameObject)PrefabUtility.InstantiatePrefab(orePrefab, oreVisualRoot.transform);
+                oreInst.name = oreVariant == 1 ? "Ore_Kukurt_Model" : (oreVariant == 2 ? "Ore_Gumus_Model" : "Ore_Demir_Model");
+                oreInst.transform.localPosition = Vector3.zero;
+                oreInst.transform.localRotation = Quaternion.identity;
+                oreInst.transform.localScale = Vector3.one;
+            }
+            else
+            {
+                Material fallbackMat = oreVariant == 1 ? m["GlowGold"] : (oreVariant == 2 ? m["GlowCyan"] : m["AlloySilver"]);
+                MeshPart("Crystal_Fallback", meshes["CrystalChunk"], oreVisualRoot.transform, new Vector3(0f, 0.36f, 0f), new Vector3(8f, 20f, -6f), new Vector3(1.6f, 2.2f, 1.6f), fallbackMat);
+            }
 
             // 3. YENİ BLENDER OTOMATİK KAZICI MODELİ (otomasyon_miner.blend -> AutoMiner_Blender.fbx, 259 parça 1:1!)
             GameObject autoMinerPrefab = EnsureBlenderAutoMinerPrefab();
@@ -1591,14 +1606,14 @@ namespace AstroCore.EditorTools
             MiningStation[] mines = Object.FindObjectsByType<MiningStation>();
             foreach (MiningStation mine in mines)
             {
-                string label = mine.Resource != null ? mine.Resource.displayName : (mine.name.Contains("Iron") || mine.name.Contains("02") ? "Demir Madeni" : (mine.name.Contains("Sulfur") ? "Sülfür Madeni" : "Bakır Madeni"));
+                string label = mine.Resource != null ? mine.Resource.displayName : (mine.name.Contains("Silver") ? "Gümüş Madeni" : (mine.name.Contains("Sulfur") ? "Kükürt Madeni" : "Demir Madeni"));
                 AttachSingleWorldBar(mine.transform, new Vector3(0f, 2.75f, 0f), worldBarBg, label);
             }
 
             LaunchpadStation padSt = Object.FindAnyObjectByType<LaunchpadStation>();
             if (padSt != null)
             {
-                AttachSingleWorldBar(padSt.transform, new Vector3(0f, 3.65f, 0f), worldBarBg, "Kargo Roketi");
+                AttachSingleWorldBar(padSt.transform, new Vector3(0f, 3.65f, 0f), worldBarBg, "Geçiş Roketi");
             }
 
             ColonyBaseController baseCtrl = Object.FindAnyObjectByType<ColonyBaseController>();
@@ -1620,6 +1635,114 @@ namespace AstroCore.EditorTools
         private const string BlenderAutoMinerMatDir = "Assets/_Game/Art/Materials/Buildings/AutoMiner";
         private const string BlenderAutoMinerPrefabPath = "Assets/_Game/Prefabs/Buildings/Prefab_AutoMinerRig.prefab";
         private static GameObject cachedAutoMinerPrefab;
+
+        private const string BlenderOreMatDir = "Assets/_Game/Art/Materials/Ores";
+        private static readonly string[] BlenderOreFbxPaths =
+        {
+            "Assets/_Game/Art/Models/Ores/Ore_Demir_Blender.fbx",
+            "Assets/_Game/Art/Models/Ores/Ore_Kukurt_Blender.fbx",
+            "Assets/_Game/Art/Models/Ores/Ore_Gumus_Blender.fbx"
+        };
+        private static readonly string[] BlenderOrePrefabPaths =
+        {
+            "Assets/_Game/Prefabs/Ores/Prefab_Ore_Demir.prefab",
+            "Assets/_Game/Prefabs/Ores/Prefab_Ore_Kukurt.prefab",
+            "Assets/_Game/Prefabs/Ores/Prefab_Ore_Gumus.prefab"
+        };
+        private static readonly GameObject[] cachedOrePrefabs = new GameObject[3];
+
+        private static Dictionary<string, Material> EnsureBlenderOreMaterials()
+        {
+            EnsureFolder("Assets/_Game/Art/Materials");
+            EnsureFolder(BlenderOreMatDir);
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            // demir.blend, kükürt.blend ve gümüş.blend dosyalarındaki 8 orijinal Blender materyalinin 1:1 URP karşılıkları
+            var specs = new (string name, Color baseCol, float metallic, float roughness, Color emission, float emissionStrength)[]
+            {
+                // Demir (demir.blend)
+                ("Desert_Sandstone_Iron",      new Color(0.48f, 0.24f, 0.13f, 1f), 0.00f, 0.86f, Color.black, 0.00f),
+                ("Raw_Iron_Ore_Rusty",         new Color(0.27f, 0.18f, 0.16f, 1f), 0.62f, 0.46f, Color.black, 0.00f),
+                // Kükürt (kükürt.blend)
+                ("Desert_Sandstone_Realistic", new Color(0.42f, 0.20f, 0.11f, 1f), 0.00f, 0.82f, Color.black, 0.00f),
+                ("Sulfur_Crystal_Realistic",   new Color(1.00f, 0.66f, 0.02f, 1f), 0.06f, 0.10f, new Color(1.00f, 0.68f, 0.04f), 0.85f),
+                ("Sulfur_Vein_Realistic",      new Color(1.00f, 0.70f, 0.04f, 1f), 0.00f, 0.22f, new Color(1.00f, 0.65f, 0.03f), 1.90f),
+                // Gümüş (gümüş.blend)
+                ("Desert_Sandstone_Silver",    new Color(0.52f, 0.27f, 0.15f, 1f), 0.00f, 0.85f, Color.black, 0.00f),
+                ("Silver_Crystal_Realistic",   new Color(0.88f, 0.93f, 0.99f, 1f), 0.94f, 0.10f, new Color(0.78f, 0.88f, 1.00f), 0.30f),
+                ("Silver_Vein_Realistic",      new Color(0.82f, 0.87f, 0.93f, 1f), 0.96f, 0.16f, new Color(0.75f, 0.85f, 0.98f), 0.22f),
+            };
+
+            var dict = new Dictionary<string, Material>(specs.Length);
+            foreach (var s in specs)
+            {
+                string path = $"{BlenderOreMatDir}/{s.name}.mat";
+                Material mat = LoadOrCreateMat(path, lit);
+                float smoothness = Mathf.Clamp01(1f - s.roughness);
+
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+                if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+                if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+                mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = (int)RenderQueue.Geometry;
+
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", s.baseCol);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", s.baseCol);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", s.metallic);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+
+                if (s.emissionStrength > 0.01f)
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", s.emission * s.emissionStrength);
+                }
+                else
+                {
+                    mat.DisableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.black);
+                }
+
+                EditorUtility.SetDirty(mat);
+                dict[s.name] = mat;
+            }
+            return dict;
+        }
+
+        private static GameObject EnsureBlenderOrePrefab(int oreVariant)
+        {
+            int idx = Mathf.Clamp(oreVariant, 0, 2);
+            if (cachedOrePrefabs[idx] != null) return cachedOrePrefabs[idx];
+
+            EnsureFolder("Assets/_Game/Prefabs");
+            EnsureFolder("Assets/_Game/Prefabs/Ores");
+
+            string fbxPath = BlenderOreFbxPaths[idx];
+            AssetDatabase.ImportAsset(fbxPath, ImportAssetOptions.ForceUpdate);
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (fbx == null)
+            {
+                Debug.LogError($"[ColonyWorldVisualBuilder] Blender maden modeli bulunamadı: {fbxPath}");
+                return null;
+            }
+
+            Dictionary<string, Material> oreMats = EnsureBlenderOreMaterials();
+
+            string prefabName = idx == 0 ? "Prefab_Ore_Demir" : (idx == 1 ? "Prefab_Ore_Kukurt" : "Prefab_Ore_Gumus");
+            var root = new GameObject(prefabName);
+            var modelInst = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            modelInst.name = "OreBlenderModel";
+            modelInst.transform.SetParent(root.transform, false);
+            modelInst.transform.localPosition = Vector3.zero;
+            modelInst.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            modelInst.transform.localScale = Vector3.one * 0.86f;
+
+            ApplyBlenderMaterialsRecursively(modelInst.transform, oreMats);
+
+            cachedOrePrefabs[idx] = PrefabUtility.SaveAsPrefabAsset(root, BlenderOrePrefabPaths[idx]);
+            Object.DestroyImmediate(root);
+            return cachedOrePrefabs[idx];
+        }
 
         private static Dictionary<string, Material> EnsureBlenderAutoMinerMaterials()
         {

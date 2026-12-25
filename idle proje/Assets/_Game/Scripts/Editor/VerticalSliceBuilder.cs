@@ -213,10 +213,11 @@ namespace AstroCore.EditorTools
 
         private static List<ResourceDefinitionSO> CreateResources()
         {
-            var copper = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Copper.asset", "copper", "Bakır Kristali", 3d, 1.8f, new Color(0.1f, 0.9f, 1f));
-            var iron = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Iron.asset", "iron", "Demir Cevheri", 6d, 1.9f, new Color(0.75f, 0.8f, 0.85f));
-            var sulfur = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Sulfur.asset", "sulfur", "Sülfür Kristali", 11d, 2.1f, new Color(1f, 0.9f, 0.15f));
-            return new List<ResourceDefinitionSO> { copper, iron, sulfur };
+            // Çöl Gezegeni (DESERT-01) 3 Maden Kademesi: Demir (2 Cr) -> Kükürt (8 Cr) -> Gümüş (22 Cr)
+            var iron   = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Iron.asset",   "iron",   "Demir Madeni",  2d, 1.8f, new Color(0.68f, 0.74f, 0.80f));
+            var sulfur = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Sulfur.asset", "sulfur", "Kükürt Madeni", 8d, 2.0f, new Color(1.00f, 0.78f, 0.12f));
+            var silver = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Silver.asset", "silver", "Gümüş Madeni", 22d, 2.2f, new Color(0.88f, 0.94f, 1.00f));
+            return new List<ResourceDefinitionSO> { iron, sulfur, silver };
         }
 
         private static ResourceDefinitionSO CreateOrUpdateResource(string path, string id, string name, double val, float mult, Color c)
@@ -656,6 +657,7 @@ namespace AstroCore.EditorTools
             CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
             BuildInventoryHotbarUI(parent, sprites);
             BuildFirstPersonCrosshairUI(parent);
+            BuildPlanetCompletionBannerUI(parent);
             BuildStage1ProgressionHUD(parent);
             BuildBuildingInteractionSheet(parent, sprites);
             BuildBaseDoorPromptUI(parent, sprites);
@@ -1996,6 +1998,94 @@ namespace AstroCore.EditorTools
             crosshairUi.WireReferences(rootGo, dotRt, outlineImg, coreImg, promptTxt);
         }
 
+        private static void BuildPlanetCompletionBannerUI(Transform hudParent)
+        {
+            Sprite rounded10 = CreateRoundedRectSprite("Hud_ModernBtn_R10", 10);
+            Sprite rounded6  = CreateRoundedRectSprite("Hud_ModernPill_R6", 6);
+
+            var bannerGo = new GameObject("PlanetCompletionBanner");
+            bannerGo.transform.SetParent(hudParent, false);
+            var rt = bannerGo.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -108f);
+            rt.sizeDelta = new Vector2(760f, 60f);
+
+            var borderImg = bannerGo.AddComponent<UnityEngine.UI.Image>();
+            borderImg.sprite = rounded10;
+            borderImg.type = UnityEngine.UI.Image.Type.Sliced;
+            borderImg.color = new Color(0.22f, 0.44f, 0.58f, 0.96f);
+            borderImg.raycastTarget = false;
+
+            var innerGo = new GameObject("Inner");
+            innerGo.transform.SetParent(bannerGo.transform, false);
+            var inRt = innerGo.AddComponent<RectTransform>();
+            inRt.anchorMin = Vector2.zero;
+            inRt.anchorMax = Vector2.one;
+            inRt.offsetMin = new Vector2(2f, 2f);
+            inRt.offsetMax = new Vector2(-2f, -2f);
+            var inImg = innerGo.AddComponent<UnityEngine.UI.Image>();
+            inImg.sprite = rounded10;
+            inImg.type = UnityEngine.UI.Image.Type.Sliced;
+            inImg.color = new Color(0.035f, 0.075f, 0.135f, 0.92f);
+            inImg.raycastTarget = false;
+
+            TMP_Text titleTxt = CreateLabel(
+                "Title", innerGo.transform, "HARİTA BİTİRME · KIZIL ÇÖL (DESERT-01)",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(16f, -4f), new Vector2(-116f, 22f),
+                14, TextAlignmentOptions.Left);
+            titleTxt.fontStyle = FontStyles.Bold;
+            titleTxt.color = new Color(0.84f, 0.95f, 1.00f, 1f);
+
+            TMP_Text pctTxt = CreateLabel(
+                "Percent", innerGo.transform, "%0",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-14f, -4f), new Vector2(92f, 24f),
+                18, TextAlignmentOptions.Right);
+            pctTxt.fontStyle = FontStyles.Bold;
+            pctTxt.color = new Color(0.20f, 0.86f, 0.98f, 1f);
+
+            var trackGo = new GameObject("ProgressTrack");
+            trackGo.transform.SetParent(innerGo.transform, false);
+            var trRt = trackGo.AddComponent<RectTransform>();
+            trRt.anchorMin = new Vector2(0f, 0.5f);
+            trRt.anchorMax = new Vector2(1f, 0.5f);
+            trRt.pivot = new Vector2(0.5f, 0.5f);
+            trRt.anchoredPosition = new Vector2(0f, -1f);
+            trRt.sizeDelta = new Vector2(-32f, 12f);
+            var trImg = trackGo.AddComponent<UnityEngine.UI.Image>();
+            trImg.sprite = rounded6;
+            trImg.type = UnityEngine.UI.Image.Type.Sliced;
+            trImg.color = new Color(0.08f, 0.15f, 0.24f, 1f);
+            trImg.raycastTarget = false;
+
+            var fillGo = new GameObject("ProgressFill");
+            fillGo.transform.SetParent(trackGo.transform, false);
+            var fRt = fillGo.AddComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero;
+            fRt.anchorMax = new Vector2(0f, 1f);
+            fRt.offsetMin = Vector2.zero;
+            fRt.offsetMax = Vector2.zero;
+            var fImg = fillGo.AddComponent<UnityEngine.UI.Image>();
+            fImg.sprite = rounded6;
+            fImg.type = UnityEngine.UI.Image.Type.Sliced;
+            fImg.color = new Color(0.20f, 0.86f, 0.98f, 1f);
+            fImg.raycastTarget = false;
+
+            TMP_Text detailTxt = CreateLabel(
+                "Detail", innerGo.transform, "Maden: 1/10  ·  Otomasyon: 0/10  ·  Gümüş: 0/300",
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 3f), new Vector2(-28f, 18f),
+                12, TextAlignmentOptions.Center);
+            detailTxt.fontStyle = FontStyles.Bold;
+            detailTxt.color = new Color(0.76f, 0.88f, 0.96f, 0.95f);
+
+            var ui = bannerGo.AddComponent<PlanetCompletionBannerUI>();
+            ui.WireReferences(titleTxt, pctTxt, detailTxt, fRt, fImg, borderImg);
+        }
+
         private static void BuildStage1ProgressionHUD(Transform hudParent)
         {
             var panelGo = new GameObject("Stage1ProgressionPanel");
@@ -2079,15 +2169,15 @@ namespace AstroCore.EditorTools
                 14, TextAlignmentOptions.Left);
             objTxt.color = new Color(0.94f, 0.98f, 1.00f, 0.96f);
 
-            // Ekran ortası üstünde kısa geri bildirim bandı (Toast)
+            // Ekran ortası üstünde kısa geri bildirim bandı (Toast — Harita Bitirme Barının hemen altında!)
             var toastGo = new GameObject("Stage1ToastBanner");
             toastGo.transform.SetParent(hudParent, false);
             var tRt = toastGo.AddComponent<RectTransform>();
             tRt.anchorMin = new Vector2(0.5f, 1f);
             tRt.anchorMax = new Vector2(0.5f, 1f);
             tRt.pivot = new Vector2(0.5f, 1f);
-            tRt.anchoredPosition = new Vector2(0f, -124f);
-            tRt.sizeDelta = new Vector2(580f, 44f);
+            tRt.anchoredPosition = new Vector2(0f, -176f);
+            tRt.sizeDelta = new Vector2(620f, 44f);
 
             var tBg = toastGo.AddComponent<UnityEngine.UI.Image>();
             tBg.color = new Color(0.03f, 0.08f, 0.16f, 0.88f);
@@ -2266,9 +2356,9 @@ namespace AstroCore.EditorTools
             cfImg.type = UnityEngine.UI.Image.Type.Sliced;
             cfImg.color = new Color(0.20f, 0.84f, 0.94f, 1f);
 
-            TMP_Text copperRow = CreateInventoryItemRow(winBody.transform, "RowCopper", -140f, rounded6, new Color(0.72f, 0.47f, 0.33f, 1f));
-            TMP_Text ironRow   = CreateInventoryItemRow(winBody.transform, "RowIron",   -210f, rounded6, new Color(0.41f, 0.50f, 0.59f, 1f));
-            TMP_Text sulfurRow = CreateInventoryItemRow(winBody.transform, "RowSulfur", -280f, rounded6, new Color(0.96f, 0.83f, 0.23f, 1f));
+            TMP_Text copperRow = CreateInventoryItemRow(winBody.transform, "RowIron",   -140f, rounded6, new Color(0.45f, 0.54f, 0.64f, 1f));
+            TMP_Text ironRow   = CreateInventoryItemRow(winBody.transform, "RowSulfur", -210f, rounded6, new Color(0.98f, 0.78f, 0.14f, 1f));
+            TMP_Text sulfurRow = CreateInventoryItemRow(winBody.transform, "RowSilver", -280f, rounded6, new Color(0.84f, 0.92f, 1.00f, 1f));
 
             TMP_Text footerTxt = CreateLabel(
                 "SummaryFooter", winBody.transform, "Çanta Değeri: 0 Kredi  |  Üs 4 Cam Silo: 0 Cevher (0 Kredi)",
