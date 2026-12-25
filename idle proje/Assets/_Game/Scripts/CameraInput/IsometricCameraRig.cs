@@ -29,6 +29,15 @@ namespace AstroCore.CameraInput
         [SerializeField, Range(0.05f, 0.5f)] private float panSmoothTime = 0.12f;
         [SerializeField, Range(0.05f, 0.5f)] private float zoomSmoothTime = 0.12f;
 
+        [Header("3. Şahıs (Arkadan Kilitli Takip) Kamera Ayarları")]
+        [SerializeField] private float thirdPersonFov = 58f;
+        [SerializeField] private float thirdPersonDistance = 15.5f;
+        [SerializeField] private float thirdPersonHeight = 7.4f;
+        [SerializeField] private float thirdPersonLookAhead = 6.5f;
+        [SerializeField] private float thirdPersonLookHeight = 2.6f;
+        [SerializeField] private Vector2 thirdPersonDistanceLimits = new Vector2(8.5f, 28f);
+        [SerializeField] private float thirdPersonFollowSharpness = 14f;
+
         [Header("1. Şahıs (FPS) Bakış Ayarları (2x Karakter Boyutu)")]
         [SerializeField] private float firstPersonFov = 68f;
         [SerializeField] private float firstPersonEyeHeight = 2.96f;
@@ -40,6 +49,9 @@ namespace AstroCore.CameraInput
         private Vector3 pivotVelocity;
         private float desiredOrthoSize;
         private float zoomVelocity;
+        private float desiredThirdPersonDistance;
+        private Vector3 thirdPersonSmoothedForward = Vector3.back;
+        private bool thirdPersonForwardInitialized;
 
         private Vector3 pivotUp = Vector3.up;
         private Quaternion tangentFrameRotation = Quaternion.identity;
@@ -65,11 +77,34 @@ namespace AstroCore.CameraInput
         public Vector3 PivotUp => pivotUp;
         public Quaternion TangentFrameRotation => tangentFrameRotation;
 
-        public Vector3 IsometricTangentForward =>
-            tangentFrameRotation * (Quaternion.Euler(0f, isometricEulerAngles.y, 0f) * Vector3.forward);
+        public Vector3 IsometricTangentForward
+        {
+            get
+            {
+                if (Application.isPlaying && !isFirstPerson && firstPersonHeroRoot != null)
+                {
+                    Vector3 up = SphericalPlanetMath.GetSurfaceNormal(firstPersonHeroRoot.position);
+                    Vector3 fwd = Vector3.ProjectOnPlane(-firstPersonHeroRoot.forward, up);
+                    if (fwd.sqrMagnitude > 1e-5f) return fwd.normalized;
+                }
+                return tangentFrameRotation * (Quaternion.Euler(0f, isometricEulerAngles.y, 0f) * Vector3.forward);
+            }
+        }
 
-        public Vector3 IsometricTangentRight =>
-            tangentFrameRotation * (Quaternion.Euler(0f, isometricEulerAngles.y, 0f) * Vector3.right);
+        public Vector3 IsometricTangentRight
+        {
+            get
+            {
+                if (Application.isPlaying && !isFirstPerson && firstPersonHeroRoot != null)
+                {
+                    Vector3 up = SphericalPlanetMath.GetSurfaceNormal(firstPersonHeroRoot.position);
+                    Vector3 fwd = IsometricTangentForward;
+                    Vector3 right = Vector3.Cross(up, fwd);
+                    if (right.sqrMagnitude > 1e-5f) return right.normalized;
+                }
+                return tangentFrameRotation * (Quaternion.Euler(0f, isometricEulerAngles.y, 0f) * Vector3.right);
+            }
+        }
 
         public Quaternion FirstPersonWorldYawRotation =>
             fpsFrameRotation * Quaternion.Euler(0f, fpYaw, 0f);
@@ -84,6 +119,7 @@ namespace AstroCore.CameraInput
             EnsureCameraReference();
             desiredPivotPosition = ProjectPivotToSphere(transform.position);
             desiredOrthoSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
+            desiredThirdPersonDistance = Mathf.Clamp(thirdPersonDistance, thirdPersonDistanceLimits.x, thirdPersonDistanceLimits.y);
             ResetSphericalFrameAt(desiredPivotPosition);
             ApplyImmediate();
         }
@@ -141,32 +177,11 @@ namespace AstroCore.CameraInput
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
-            if (!targetCamera.orthographic)
-            {
-                targetCamera.orthographic = true;
-            }
             EnsureFirstPersonHeroRoot();
             ApplyHeroShadowOnlyMode(false);
 
-            HandleIsometricScrollZoom();
-
-            Vector3 smoothed = Vector3.SmoothDamp(
-                transform.position,
-                desiredPivotPosition,
-                ref pivotVelocity,
-                panSmoothTime);
-
-            transform.position = ProjectPivotToSphere(smoothed);
-            TransportPivotFrameTo(transform.position);
-
-            targetCamera.orthographicSize = Mathf.SmoothDamp(
-                targetCamera.orthographicSize,
-                desiredOrthoSize,
-                ref zoomVelocity,
-                zoomSmoothTime);
-
-            PositionCameraTransform();
-            UpdateSunLightRotation(tangentFrameRotation);
+            HandleThirdPersonScrollZoom();
+            PositionThirdPersonLockedCamera(Time.deltaTime);
         }
 
         public void SetFirstPersonHeroRoot(Transform heroRoot)
@@ -239,11 +254,12 @@ namespace AstroCore.CameraInput
                 if (baseCtrl != null)
                 {
                     desiredOrthoSize = Mathf.Clamp(baseCtrl.IsHeroInsideBase ? 32f : defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
+                    desiredThirdPersonDistance = baseCtrl.IsHeroInsideBase ? 11.5f : 15.5f;
                 }
 
-                targetCamera.orthographic = true;
-                targetCamera.orthographicSize = desiredOrthoSize;
-                targetCamera.nearClipPlane = 0.3f;
+                targetCamera.orthographic = false;
+                targetCamera.fieldOfView = thirdPersonFov;
+                targetCamera.nearClipPlane = 0.25f;
                 targetCamera.farClipPlane = 2200f;
                 zoomVelocity = 0f;
 
@@ -253,10 +269,16 @@ namespace AstroCore.CameraInput
                     transform.position = desiredPivotPosition;
                     TransportPivotFrameTo(transform.position);
                     pivotVelocity = Vector3.zero;
+                    Vector3 up = SphericalPlanetMath.GetSurfaceNormal(firstPersonHeroRoot.position);
+                    Vector3 heroFwd = Vector3.ProjectOnPlane(-firstPersonHeroRoot.forward, up);
+                    if (heroFwd.sqrMagnitude > 1e-5f)
+                    {
+                        thirdPersonSmoothedForward = heroFwd.normalized;
+                        thirdPersonForwardInitialized = true;
+                    }
                 }
 
-                PositionCameraTransform();
-                UpdateSunLightRotation(tangentFrameRotation);
+                PositionThirdPersonLockedCamera(1f);
             }
 
             OnViewModeChanged?.Invoke(isFirstPerson);
@@ -324,6 +346,11 @@ namespace AstroCore.CameraInput
         public void SetDesiredZoom(float orthoSize)
         {
             desiredOrthoSize = Mathf.Clamp(orthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
+            // İç mekanda (orthoSize <= 35) kamerayı karaktere hafifçe yaklaştır, dışarıda normal 3. şahıs mesafesine aç
+            desiredThirdPersonDistance = Mathf.Clamp(
+                orthoSize <= 36f ? 11.5f : 15.5f,
+                thirdPersonDistanceLimits.x,
+                thirdPersonDistanceLimits.y);
         }
 
         public void ConfigureWorldScale(
@@ -392,6 +419,91 @@ namespace AstroCore.CameraInput
             }
 
             return (Quaternion.FromToRotation(fromUp, toUp) * currentFrame).normalized;
+        }
+
+        private void HandleThirdPersonScrollZoom()
+        {
+            if (Time.timeScale <= 0f) return;
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                float scrollY = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scrollY) > 0.01f)
+                {
+                    float delta = scrollY > 0f ? -1.8f : 1.8f;
+                    desiredThirdPersonDistance = Mathf.Clamp(
+                        desiredThirdPersonDistance + delta,
+                        thirdPersonDistanceLimits.x,
+                        thirdPersonDistanceLimits.y);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Normal (3. Şahıs) kamera: Her zaman karakterin tam arkasına kilitlenir;
+        /// karakter sola/sağa döndüğünde kamera da karakterle birlikte arkasından döner!
+        /// </summary>
+        private void PositionThirdPersonLockedCamera(float dt)
+        {
+            if (targetCamera == null) return;
+
+            if (targetCamera.orthographic)
+            {
+                targetCamera.orthographic = false;
+                targetCamera.fieldOfView = thirdPersonFov;
+                targetCamera.nearClipPlane = 0.25f;
+                targetCamera.farClipPlane = 2200f;
+            }
+
+            Vector3 heroPos = firstPersonHeroRoot != null ? firstPersonHeroRoot.position : desiredPivotPosition;
+            Vector3 up = SphericalPlanetMath.GetSurfaceNormal(heroPos);
+
+            // Karakter mesh'inin ön yüzü -Z olduğundan dünya ileri yönü -forward'dır
+            Vector3 targetForward = firstPersonHeroRoot != null
+                ? Vector3.ProjectOnPlane(-firstPersonHeroRoot.forward, up)
+                : Vector3.ProjectOnPlane(tangentFrameRotation * Vector3.forward, up);
+
+            if (targetForward.sqrMagnitude < 1e-5f)
+            {
+                targetForward = Vector3.ProjectOnPlane(tangentFrameRotation * Vector3.forward, up);
+            }
+            targetForward.Normalize();
+
+            if (!thirdPersonForwardInitialized || dt >= 0.99f)
+            {
+                thirdPersonSmoothedForward = targetForward;
+                thirdPersonForwardInitialized = true;
+            }
+            else
+            {
+                Vector3 projectedCur = Vector3.ProjectOnPlane(thirdPersonSmoothedForward, up);
+                if (projectedCur.sqrMagnitude < 1e-5f) projectedCur = targetForward;
+                projectedCur.Normalize();
+
+                float blend = 1f - Mathf.Exp(-thirdPersonFollowSharpness * Mathf.Max(dt, 0.001f));
+                thirdPersonSmoothedForward = Vector3.Slerp(projectedCur, targetForward, blend).normalized;
+            }
+
+            thirdPersonDistance = Mathf.SmoothDamp(
+                thirdPersonDistance,
+                desiredThirdPersonDistance,
+                ref zoomVelocity,
+                zoomSmoothTime);
+
+            float heightRatio = thirdPersonDistance / 15.5f;
+            float camHeight = thirdPersonHeight * Mathf.Clamp(heightRatio, 0.68f, 1.45f);
+
+            transform.position = heroPos;
+            TransportPivotFrameTo(heroPos);
+
+            Vector3 desiredCamPos = heroPos - thirdPersonSmoothedForward * thirdPersonDistance + up * camHeight;
+            Vector3 lookTarget = heroPos + up * thirdPersonLookHeight + thirdPersonSmoothedForward * thirdPersonLookAhead;
+
+            targetCamera.transform.position = desiredCamPos;
+            targetCamera.transform.rotation = Quaternion.LookRotation((lookTarget - desiredCamPos).normalized, up);
+            UpdateSunLightRotation(tangentFrameRotation);
         }
 
         private void HandleIsometricScrollZoom()

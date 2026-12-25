@@ -18,6 +18,7 @@ namespace AstroCore.Characters
         [SerializeField] private float walkSpeed = 11f;
         [SerializeField] private float runSpeed = 24f;
         [SerializeField] private float rotationSharpness = 14f;
+        [SerializeField] private float thirdPersonTurnSpeed = 135f;
         [SerializeField] private float firstPersonTurnSpeed = 112f;
         [SerializeField] private bool followWithCamera = true;
 
@@ -112,76 +113,69 @@ namespace AstroCore.Characters
             }
 
             float inputMag = Mathf.Clamp01(rawInput.magnitude);
-            if (inputMag > 0.04f && dt > 0f)
+            bool hasTurn = Mathf.Abs(rawInput.x) > 0.05f;
+            bool hasForward = Mathf.Abs(rawInput.y) > 0.05f;
+
+            if ((hasTurn || hasForward) && dt > 0f)
             {
                 Vector3 prevPos = transform.position;
                 Vector3 heroUp = SphericalPlanetMath.GetSurfaceNormal(prevPos);
 
-                Vector3 camFwd;
-                Vector3 camRight;
-                if (cameraRig != null)
+                // Karakterin mevcut ileri yönü (-transform.forward çünkü mesh -Z'ye bakar)
+                Vector3 curForward = Vector3.ProjectOnPlane(-transform.forward, heroUp);
+                if (curForward.sqrMagnitude < 1e-5f)
                 {
-                    camFwd = Vector3.ProjectOnPlane(cameraRig.IsometricTangentForward, heroUp);
-                    camRight = Vector3.ProjectOnPlane(cameraRig.IsometricTangentRight, heroUp);
-                    if (camFwd.sqrMagnitude > 1e-5f) camFwd.Normalize();
-                    if (camRight.sqrMagnitude > 1e-5f) camRight.Normalize();
+                    curForward = Vector3.ProjectOnPlane(Vector3.forward, heroUp);
                 }
-                else
+                curForward.Normalize();
+
+                // Sola (A / Sol) veya Sağa (D / Sağ) basıldığında karakter kendi ekseninde döner;
+                // Arkasına kilitli 3. şahıs kamera da anlık olarak karakterle birlikte döner!
+                float signedTurnDeg = 0f;
+                if (hasTurn)
                 {
-                    camFwd = Vector3.ProjectOnPlane(new Vector3(0.7071068f, 0f, 0.7071068f), heroUp).normalized;
-                    camRight = Vector3.ProjectOnPlane(new Vector3(0.7071068f, 0f, -0.7071068f), heroUp).normalized;
+                    signedTurnDeg = rawInput.x * thirdPersonTurnSpeed * dt;
+                    curForward = (Quaternion.AngleAxis(signedTurnDeg, heroUp) * curForward).normalized;
                 }
 
-                Vector3 moveDir = Vector3.ProjectOnPlane(camRight * rawInput.x + camFwd * rawInput.y, heroUp);
-                if (moveDir.sqrMagnitude > 1e-5f) moveDir.Normalize();
+                Vector3 nextPos = prevPos;
+                bool useRun = false;
+                float moveInputMag = 0f;
 
-                bool useRun = sprint || inputMag > 0.68f;
-                float moveSpeed = useRun
-                    ? Mathf.Lerp(walkSpeed, runSpeed, (inputMag - 0.04f) / 0.96f)
-                    : Mathf.Lerp(walkSpeed * 0.55f, walkSpeed, inputMag / 0.68f);
+                if (hasForward)
+                {
+                    float absY = Mathf.Clamp01(Mathf.Abs(rawInput.y));
+                    bool movingForward = rawInput.y > 0f;
+                    useRun = movingForward && (sprint || absY > 0.68f);
+                    moveInputMag = absY;
 
-                Vector3 nextPos = ResolveSphericalSurfaceAndObstacles(prevPos + moveDir * (moveSpeed * dt));
+                    float moveSpeed = movingForward
+                        ? (useRun ? Mathf.Lerp(walkSpeed, runSpeed, (absY - 0.05f) / 0.95f) : Mathf.Lerp(walkSpeed * 0.55f, walkSpeed, absY / 0.68f))
+                        : (walkSpeed * 0.70f * absY);
+
+                    Vector3 moveDir = curForward * Mathf.Sign(rawInput.y);
+                    nextPos = ResolveSphericalSurfaceAndObstacles(prevPos + moveDir * (moveSpeed * dt));
+                }
+
                 Vector3 newUp = SphericalPlanetMath.GetSurfaceNormal(nextPos);
+                Vector3 finalForward = Vector3.ProjectOnPlane(curForward, newUp);
+                if (finalForward.sqrMagnitude < 1e-5f) finalForward = Vector3.ProjectOnPlane(-transform.forward, newUp);
+                finalForward.Normalize();
 
                 CurrentVelocity = (nextPos - prevPos) / Mathf.Max(dt, 0.0001f);
                 transform.position = nextPos;
-
-                Vector3 stepTangent = Vector3.ProjectOnPlane(nextPos - prevPos, newUp);
-                Vector3 desiredForward = stepTangent.sqrMagnitude > 1e-5f
-                    ? stepTangent.normalized
-                    : Vector3.ProjectOnPlane(moveDir, newUp).normalized;
-
-                if (desiredForward.sqrMagnitude > 1e-5f)
-                {
-                    // Karakter mesh'inin ön yüzü -Z olduğu için -desiredForward kullanılır
-                    Quaternion targetRot = Quaternion.LookRotation(-desiredForward, newUp);
-                    transform.rotation = Quaternion.Slerp(
-                        transform.rotation,
-                        targetRot,
-                        1f - Mathf.Exp(-rotationSharpness * dt));
-                }
+                transform.rotation = Quaternion.LookRotation(-finalForward, newUp);
 
                 if (cachedRig != null)
                 {
-                    Vector3 curFwd = Vector3.ProjectOnPlane(-transform.forward, newUp);
-                    float signedTurnDeg = 0f;
-                    if (curFwd.sqrMagnitude > 1e-4f)
-                    {
-                        curFwd.Normalize();
-                        Vector3 prevProj = Vector3.ProjectOnPlane(previousTangentForward, newUp);
-                        if (prevProj.sqrMagnitude > 1e-4f)
-                        {
-                            signedTurnDeg = Vector3.SignedAngle(prevProj.normalized, curFwd, newUp);
-                        }
-                        previousTangentForward = curFwd;
-                    }
-
+                    previousTangentForward = finalForward;
                     float yawRate = signedTurnDeg / Mathf.Max(dt, 0.001f);
                     float curSpeed = CurrentVelocity.magnitude;
                     float accel = (curSpeed - previousSpeed) / Mathf.Max(dt, 0.001f);
                     previousSpeed = curSpeed;
 
-                    cachedRig.SetMovementInputMagnitude(inputMag, useRun);
+                    float animMag = hasForward ? moveInputMag : (Mathf.Abs(rawInput.x) * 0.35f);
+                    cachedRig.SetMovementInputMagnitude(animMag, useRun);
                     cachedRig.SetDynamicMotion(
                         Mathf.Clamp(-yawRate / 220f, -1f, 1f),
                         Mathf.Clamp(accel / 28f, -1f, 1f));
