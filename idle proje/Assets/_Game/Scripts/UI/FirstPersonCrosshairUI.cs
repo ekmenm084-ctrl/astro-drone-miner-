@@ -242,11 +242,8 @@ namespace AstroCore.UI
                 {
                     if (!AimedMine.IsPrerequisiteMet)
                     {
-                        string prevName = AimedMine.PrerequisiteMine != null && AimedMine.PrerequisiteMine.Resource != null
-                            ? AimedMine.PrerequisiteMine.Resource.displayName
-                            : "önceki damarı";
                         targetCol = DotWarnColor;
-                        prompt = $"{resName} [KİLİTLİ]  ·  Önce {prevName} yatağını aç!";
+                        prompt = $"{resName} [KİLİTLİ]  ·  {AimedMine.GetPrerequisiteMissingMessage()}";
                     }
                     else if (AimedMine.CanUnlockWithCredits())
                     {

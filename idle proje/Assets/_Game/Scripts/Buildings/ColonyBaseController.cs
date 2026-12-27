@@ -577,10 +577,8 @@ namespace AstroCore.Buildings
             {
                 if (!targetMine.IsPrerequisiteMet)
                 {
-                    string prevName = targetMine.PrerequisiteMine != null && targetMine.PrerequisiteMine.Resource != null
-                        ? targetMine.PrerequisiteMine.Resource.displayName
-                        : "önceki damarı";
-                    OnGameplayToast?.Invoke($"KİLİTLİ DAMAR! Önce {prevName} yatağını açmalısın!", new Color(1.00f, 0.48f, 0.24f));
+                    string reason = targetMine.GetPrerequisiteMissingMessage();
+                    OnGameplayToast?.Invoke($"KİLİTLİ DAMAR! {reason}!", new Color(1.00f, 0.48f, 0.24f));
                 }
                 else
                 {

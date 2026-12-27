@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using AstroCore.Characters;
 using AstroCore.Core;
 using AstroCore.Data;
@@ -40,6 +41,8 @@ namespace AstroCore.Buildings
         [SerializeField] private Transform drillPulleyRightTransform;
         [SerializeField] private bool useBlenderAutoMinerAxes;
 
+        private static readonly List<MiningStation> RegisteredStations = new List<MiningStation>(16);
+
         private BigNumber storedOre = BigNumber.Zero;
         private double fractionalAccumulator;
         private double manualHitFraction;
@@ -58,7 +61,78 @@ namespace AstroCore.Buildings
         public bool IsUnlocked => isUnlocked;
         public int MineOrderIndex => mineOrderIndex;
         public MiningStation PrerequisiteMine => prerequisiteMine;
-        public bool IsPrerequisiteMet => prerequisiteMine == null || prerequisiteMine.IsUnlocked;
+
+        /// <summary>
+        /// 0 = Demir (Tier 1), 1 = Kükürt (Tier 2), 2 = Gümüş (Tier 3)
+        /// </summary>
+        public int OreTier
+        {
+            get
+            {
+                if ((resourceDefinition != null && (resourceDefinition.resourceId == "silver" || resourceDefinition.name.Contains("Silver")))
+                    || name.Contains("Silver") || name.Contains("Gumus"))
+                    return 2;
+                if ((resourceDefinition != null && (resourceDefinition.resourceId == "sulfur" || resourceDefinition.name.Contains("Sulfur")))
+                    || name.Contains("Sulfur") || name.Contains("Kukurt"))
+                    return 1;
+                return 0;
+            }
+        }
+
+        public static void GetTierUnlockCounts(int tier, out int unlockedCount, out int totalCount)
+        {
+            unlockedCount = 0;
+            totalCount = 0;
+            for (int i = 0; i < RegisteredStations.Count; i++)
+            {
+                MiningStation st = RegisteredStations[i];
+                if (st == null || st.OreTier != tier) continue;
+                totalCount++;
+                if (st.IsUnlocked) unlockedCount++;
+            }
+        }
+
+        /// <summary>
+        /// Kademe bazlı kilit kontrolü:
+        /// - Tüm Demir madenleri herhangi bir sırayla açılabilir.
+        /// - En az 3 Demir madeni açıldığında TÜM Kükürt madenleri herhangi bir sırayla açılabilir.
+        /// - Tüm Kükürt madenleri açıldığında TÜM Gümüş madenleri herhangi bir sırayla açılabilir.
+        /// </summary>
+        public bool IsPrerequisiteMet
+        {
+            get
+            {
+                int tier = OreTier;
+                if (tier <= 0) return true;
+                if (tier == 1)
+                {
+                    GetTierUnlockCounts(0, out int unlockedIron, out int totalIron);
+                    int requiredIron = totalIron > 0 ? Mathf.Min(3, totalIron) : 3;
+                    return unlockedIron >= requiredIron;
+                }
+                GetTierUnlockCounts(1, out int unlockedSulfur, out int totalSulfur);
+                int requiredSulfur = totalSulfur > 0 ? totalSulfur : 3;
+                return unlockedSulfur >= requiredSulfur;
+            }
+        }
+
+        public string GetPrerequisiteMissingMessage()
+        {
+            int tier = OreTier;
+            if (tier == 1)
+            {
+                GetTierUnlockCounts(0, out int unlockedIron, out int totalIron);
+                int requiredIron = totalIron > 0 ? Mathf.Min(3, totalIron) : 3;
+                return $"Önce {requiredIron} Demir Madeni açmalısın ({unlockedIron}/{requiredIron})";
+            }
+            if (tier == 2)
+            {
+                GetTierUnlockCounts(1, out int unlockedSulfur, out int totalSulfur);
+                int requiredSulfur = totalSulfur > 0 ? totalSulfur : 3;
+                return $"Önce tüm Kükürt Madenlerini açmalısın ({unlockedSulfur}/{requiredSulfur})";
+            }
+            return string.Empty;
+        }
         public BigNumber UnlockCost => new BigNumber(System.Math.Max(0d, unlockCostCredits));
         public bool HasAutomatedRig => hasAutomatedRig;
         public float VeinIntegrityRatio => veinDepletion != null ? veinDepletion.IntegrityRatio : 1f;
@@ -125,6 +199,19 @@ namespace AstroCore.Buildings
             storedOre = BigNumber.Zero;
             fractionalAccumulator = 0d;
             OnInventoryChanged?.Invoke(this);
+        }
+
+        private void OnEnable()
+        {
+            if (!RegisteredStations.Contains(this))
+            {
+                RegisteredStations.Add(this);
+            }
+        }
+
+        private void OnDisable()
+        {
+            RegisteredStations.Remove(this);
         }
 
         private void Awake()

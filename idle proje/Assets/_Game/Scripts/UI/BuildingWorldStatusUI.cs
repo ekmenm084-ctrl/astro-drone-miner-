@@ -123,7 +123,7 @@ namespace AstroCore.UI
                     {
                         if (!miningStation.IsPrerequisiteMet)
                         {
-                            statusText.text = "Önce yakındaki önceki madeni aç!";
+                            statusText.text = miningStation.GetPrerequisiteMissingMessage();
                         }
                         else
                         {

@@ -423,11 +423,9 @@ namespace AstroCore.UI
                     if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()} - KİLİTLİ DAMAR";
                     if (!mine.IsPrerequisiteMet)
                     {
-                        string prevName = mine.PrerequisiteMine != null && mine.PrerequisiteMine.Resource != null
-                            ? mine.PrerequisiteMine.Resource.displayName
-                            : "Önceki Damar";
-                        if (statsText != null) statsText.text = $"Durum: <color=#FF6B57>Kilitli</color>  |  Gereksinim: <color=#FFB84D>Önce {prevName} Açılmalı</color>";
-                        if (milestoneLabel != null) milestoneLabel.text = $"Önce {prevName} yatağını açıp işlemen gerekiyor.";
+                        string reason = mine.GetPrerequisiteMissingMessage();
+                        if (statsText != null) statsText.text = $"Durum: <color=#FF6B57>Kilitli</color>  |  Gereksinim: <color=#FFB84D>{reason}</color>";
+                        if (milestoneLabel != null) milestoneLabel.text = $"{reason}.";
                     }
                     else
                     {
