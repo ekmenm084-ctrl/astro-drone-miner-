@@ -643,7 +643,14 @@ namespace AstroCore.Buildings
 
             totalManualHits++;
 
-            if (targetMine.IsVeinDepleted)
+            // Şansa bağlı Araştırma Parçası düşürme (Demir %15 -> Kükürt %28 -> Gümüş %45)
+            int droppedParts = RollResearchPieceDrop(targetMine.OreTier, isBulkCollect: false);
+
+            if (droppedParts > 0)
+            {
+                OnGameplayToast?.Invoke($"+{addedToPack:0} {resName}  ·  +{droppedParts} ARAŞTIRMA PARÇASI DÜŞTÜ!", new Color(0.76f, 0.52f, 1.00f));
+            }
+            else if (targetMine.IsVeinDepleted)
             {
                 OnGameplayToast?.Invoke($"{resName} DAMARI BİTTİ! Rezerv kademeli yenilenecek — cevherleri üste sat ve sıradaki madeni aç!", new Color(1.00f, 0.84f, 0.26f));
             }
@@ -660,6 +667,26 @@ namespace AstroCore.Buildings
             OnPlayerHarvestedOre?.Invoke(targetMine, addedToPack);
             OnBaseStateChanged?.Invoke();
             return addedToPack;
+        }
+
+        private int RollResearchPieceDrop(int oreTier, bool isBulkCollect)
+        {
+            if (EconomyManager.Instance == null) return 0;
+
+            float baseChance = oreTier == 2 ? 0.45f : (oreTier == 1 ? 0.28f : 0.15f);
+            if (isBulkCollect) baseChance = Mathf.Min(0.85f, baseChance * 1.45f);
+
+            double chanceMult = (CharacterManager.Instance != null ? CharacterManager.Instance.CrystalShardMultiplier : 1d)
+                              * (ResearchManager.Instance != null ? ResearchManager.Instance.SideCurrencyBonusMultiplier : 1d);
+            float finalChance = Mathf.Clamp01((float)(baseChance * chanceMult));
+
+            if (UnityEngine.Random.value > finalChance) return 0;
+
+            int minAmt = oreTier == 2 ? 2 : 1;
+            int maxAmt = oreTier == 2 ? 3 : (oreTier == 1 ? 2 : 1);
+            int amount = UnityEngine.Random.Range(minAmt, maxAmt + 1);
+            EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(amount));
+            return amount;
         }
 
         /// <summary>
@@ -741,24 +768,14 @@ namespace AstroCore.Buildings
             storedSilverOre = 0d;
 
             double creditValue = Math.Max(2d, Math.Round((iron * IronCreditValue + sulfur * SulfurCreditValue + silver * SilverCreditValue) * EffectiveCreditSellMultiplier));
-            double sideMult = ResearchManager.Instance != null ? ResearchManager.Instance.SideCurrencyBonusMultiplier : 1d;
-            double shardCharMult = CharacterManager.Instance != null ? CharacterManager.Instance.CrystalShardMultiplier : 1d;
-            double shardReward = Math.Floor((totalOre * 0.06d + silver * 0.14d) * shardCharMult * sideMult);
-            double goldReward = Math.Floor((silver * 0.16d + sulfur * 0.04d) * sideMult);
-            double fuelReward = Math.Floor(sulfur * 0.14d * sideMult);
-
             EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(creditValue));
-            if (shardReward >= 1d)
+
+            // Büyük satışlarda şansa bağlı bonus Araştırma Parçası düşebilir
+            int bonusParts = 0;
+            if (totalOre >= 10d)
             {
-                EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(shardReward));
-            }
-            if (goldReward >= 1d)
-            {
-                EconomyManager.Instance.AddCurrency(CurrencyType.GoldIngots, new BigNumber(goldReward));
-            }
-            if (fuelReward >= 1d)
-            {
-                EconomyManager.Instance.AddCurrency(CurrencyType.PlasmaFuel, new BigNumber(fuelReward));
+                int tierHint = silver >= 5d ? 2 : (sulfur >= 5d ? 1 : 0);
+                bonusParts = RollResearchPieceDrop(tierHint, isBulkCollect: true);
             }
 
             totalSoldAllOre += totalOre;
@@ -770,11 +787,8 @@ namespace AstroCore.Buildings
                 Planets.PlanetManager.Instance.RecordMinedProgress(totalOre, silver);
             }
 
-            string extraTxt = "";
-            if (shardReward >= 1d) extraTxt += $" +{shardReward:0} Kr";
-            if (goldReward >= 1d) extraTxt += $" +{goldReward:0} Altın";
-            if (fuelReward >= 1d) extraTxt += $" +{fuelReward:0} Yakıt";
-            OnGameplayToast?.Invoke($"SATILDI! +{creditValue:0} Kredi{extraTxt} bakiyene eklendi!", new Color(0.26f, 1.00f, 0.62f));
+            string extraTxt = bonusParts > 0 ? $" · +{bonusParts} Araştırma Parçası!" : "";
+            OnGameplayToast?.Invoke($"SATILDI! +{creditValue:0} Kredi{extraTxt}", new Color(0.26f, 1.00f, 0.62f));
             OnBaseStateChanged?.Invoke();
             return Mathf.RoundToInt((float)totalOre);
         }

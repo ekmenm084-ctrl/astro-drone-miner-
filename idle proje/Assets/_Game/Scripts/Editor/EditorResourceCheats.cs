@@ -74,7 +74,7 @@ namespace AstroCore.EditorTools
             {
                 name = ToolbarBtnName,
                 text = "∞ Sınırsız Kaynak",
-                tooltip = "Tüm kaynakları (Kredi, Kristal, Yakıt, Altın) anında sınırsız (999M) yapar (Kısayol: F9)."
+                tooltip = "Kredi ve Araştırma Parçasını anında sınırsız (999M) yapar (Kısayol: F9)."
             };
 
             btn.style.height = 22f;
@@ -166,14 +166,12 @@ namespace AstroCore.EditorTools
 
             EconomyManager.Instance.SetBalanceForRestore(CurrencyType.GalacticCredits, UnlimitedAmount);
             EconomyManager.Instance.SetBalanceForRestore(CurrencyType.CrystalShards, UnlimitedAmount);
-            EconomyManager.Instance.SetBalanceForRestore(CurrencyType.PlasmaFuel, UnlimitedAmount);
-            EconomyManager.Instance.SetBalanceForRestore(CurrencyType.GoldIngots, UnlimitedAmount);
 
             ColonyBaseController.Instance?.ShowToast(
-                "EDITOR DEBUG [F9]: Tüm kaynaklar sınırsız (999M) erişime açıldı!",
+                "EDITOR DEBUG [F9]: Kredi ve Araştırma Parçası sınırsız (999M) yapıldı!",
                 new Color(0.28f, 1.00f, 0.72f));
             SaveManager.Instance?.SaveNow();
-            Debug.Log("[EditorDebug] [F9] Tüm kaynaklar 999.999.999 olarak ayarlandı (Yalnızca Editor).");
+            Debug.Log("[EditorDebug] [F9] Kredi ve Araştırma Parçası 999.999.999 olarak ayarlandı (Yalnızca Editor).");
         }
 
         [MenuItem("AstroCore/Editor Debug/Drone Teknolojisini Hemen Aç (3 Maden + 2 Kazıcı) _F10", false, 11)]

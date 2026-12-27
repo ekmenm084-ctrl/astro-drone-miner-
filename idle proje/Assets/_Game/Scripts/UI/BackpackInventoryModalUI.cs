@@ -221,9 +221,9 @@ namespace AstroCore.UI
             if (copperRowText != null)
                 copperRowText.text = $"<color=#9BB0C4>DEMİR MADENİ: {iron:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#DFAA56>{System.Math.Round(iron * ColonyBaseController.IronCreditValue * sellMult):0} Kredi</color>";
             if (ironRowText != null)
-                ironRowText.text = $"<color=#F8C832>KÜKÜRT MADENİ: {sulfur:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#F3DC6B>{System.Math.Round(sulfur * ColonyBaseController.SulfurCreditValue * sellMult):0} Kredi + Yakıt</color>";
+                ironRowText.text = $"<color=#F8C832>KÜKÜRT MADENİ: {sulfur:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#F3DC6B>{System.Math.Round(sulfur * ColonyBaseController.SulfurCreditValue * sellMult):0} Kredi</color>";
             if (sulfurRowText != null)
-                sulfurRowText.text = $"<color=#E6F2FF>GÜMÜŞ MADENİ: {silver:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#6BF2B0>{System.Math.Round(silver * ColonyBaseController.SilverCreditValue * sellMult):0} Kredi + Altın</color>";
+                sulfurRowText.text = $"<color=#E6F2FF>GÜMÜŞ MADENİ: {silver:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#6BF2B0>{System.Math.Round(silver * ColonyBaseController.SilverCreditValue * sellMult):0} Kredi</color>";
 
             if (summaryFooterText != null)
             {

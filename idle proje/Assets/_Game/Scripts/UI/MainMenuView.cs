@@ -87,7 +87,7 @@ namespace AstroCore.UI
             if (EconomyManager.Instance == null) return;
             if (creditsText != null) creditsText.text = FormatMenuBalance(EconomyManager.Instance.GetBalance(CurrencyType.GalacticCredits));
             if (shardsText != null) shardsText.text = FormatMenuBalance(EconomyManager.Instance.GetBalance(CurrencyType.CrystalShards));
-            if (rightCreditsText != null) rightCreditsText.text = FormatMenuBalance(EconomyManager.Instance.GetBalance(CurrencyType.GoldIngots));
+            if (rightCreditsText != null && rightCreditsText.gameObject.activeSelf) rightCreditsText.gameObject.SetActive(false);
         }
 
         private static string FormatMenuBalance(BigNumber val)

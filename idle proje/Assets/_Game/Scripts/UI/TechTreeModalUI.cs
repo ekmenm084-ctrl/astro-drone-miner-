@@ -213,12 +213,7 @@ namespace AstroCore.UI
             {
                 var econ = EconomyManager.Instance;
                 string shards = econ != null ? econ.GetBalance(CurrencyType.CrystalShards).ToShortString() : "0";
-                string gold = econ != null ? econ.GetBalance(CurrencyType.GoldIngots).ToShortString() : "0";
-                string fuel = econ != null ? econ.GetBalance(CurrencyType.PlasmaFuel).ToShortString() : "0";
-                currencyBalancesText.text =
-                    $"<color=#8BE6FF>KRİSTAL: {shards}</color>   <color=#70849A>|</color>   " +
-                    $"<color=#F8D45C>ALTIN: {gold}</color>   <color=#70849A>|</color>   " +
-                    $"<color=#FF9F4A>YAKIT: {fuel}</color>";
+                currencyBalancesText.text = $"<color=#C490FF>ARAŞTIRMA PARÇASI: {shards}</color>   <color=#70849A>·</color>   <color=#9CC2D8>(Maden kazarken şansa bağlı düşer)</color>";
             }
 
             if (nodeSlots == null || rm == null) return;
@@ -269,9 +264,7 @@ namespace AstroCore.UI
         {
             return currency switch
             {
-                CurrencyType.CrystalShards => "Kristal",
-                CurrencyType.GoldIngots => "Altın",
-                CurrencyType.PlasmaFuel => "Yakıt",
+                CurrencyType.CrystalShards => "Parça",
                 _ => "Kredi"
             };
         }

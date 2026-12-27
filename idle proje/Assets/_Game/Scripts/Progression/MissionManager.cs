@@ -37,16 +37,16 @@ namespace AstroCore.Progression
 
         public static readonly MissionDefinition[] Missions =
         {
-            new MissionDefinition("AŞAMA 1 (1/3) · İLK DEMİR KAZISI",  "Açık Demir madeninden 15 cevher kaz (2 Cr/adet)",             30d,    2d,  0d,  0d),
-            new MissionDefinition("AŞAMA 1 (2/3) · ÜSTE SATIŞ",        "Demir cevherlerini üssün 4 Cam Silosunda sat (80 Kredi)",     50d,    3d,  0d,  0d),
-            new MissionDefinition("AŞAMA 1 (3/3) · 2. DEMİR YATAĞI",   "2. Demir Madenini 160 Krediyle aç",                          100d,    5d,  1d,  0d),
-            new MissionDefinition("AŞAMA 2 (1/3) · İLK OTOMASYON",     "Bir madene ilk Otomatik Kazıcıyı kur (300 Kredi)",           180d,    8d,  2d,  0d),
-            new MissionDefinition("AŞAMA 2 (2/3) · KÜKÜRT KEŞFİ",      "5. maden olan ilk Kükürt Madenini aç (8 Cr/adet)",           450d,   12d,  4d,  4d),
-            new MissionDefinition("AŞAMA 2 (3/3) · AR-GE & OTOMASYON", "1 AR-GE yap ve 4 otomatik kazıcı kur",                       800d,   16d,  6d,  6d),
-            new MissionDefinition("AŞAMA 3 (1/2) · GÜMÜŞ KEŞFİ",       "8. maden olan nadir Gümüş Madenini aç (22 Cr/adet)",        1800d,   25d, 10d,  8d),
-            new MissionDefinition("AŞAMA 3 (2/2) · GÜMÜŞ KAZIMI",      "Tüm 10 madeni aç ve 150 Gümüş sat",                         3500d,   40d, 16d, 14d),
-            new MissionDefinition("AŞAMA 4 (1/2) · TAM OTOMASYON",     "Tüm 10 madene otomasyon kur ve haritayı %100 bitir",        8000d,   60d, 25d, 25d),
-            new MissionDefinition("AŞAMA 4 (2/2) · GEÇİŞ ROKETİ",      "Geçiş Roketini 25.0K Krediyle açıp sonraki gezegene uç",   20000d,  120d, 50d, 50d),
+            new MissionDefinition("AŞAMA 1 (1/3) · İLK DEMİR KAZISI",  "Açık Demir madeninden 15 cevher kaz (2 Cr/adet)",             30d,    2d),
+            new MissionDefinition("AŞAMA 1 (2/3) · ÜSTE SATIŞ",        "Demir cevherlerini üssün 4 Cam Silosunda sat (80 Kredi)",     50d,    3d),
+            new MissionDefinition("AŞAMA 1 (3/3) · 2. DEMİR YATAĞI",   "2. Demir Madenini 160 Krediyle aç",                          100d,    5d),
+            new MissionDefinition("AŞAMA 2 (1/3) · İLK OTOMASYON",     "Bir madene ilk Otomatik Kazıcıyı kur (300 Kredi)",           180d,    8d),
+            new MissionDefinition("AŞAMA 2 (2/3) · KÜKÜRT KEŞFİ",      "İlk Kükürt Madenini aç (8 Cr/adet)",                         450d,   12d),
+            new MissionDefinition("AŞAMA 2 (3/3) · AR-GE & OTOMASYON", "1 AR-GE yap ve 4 otomatik kazıcı kur",                       800d,   16d),
+            new MissionDefinition("AŞAMA 3 (1/2) · GÜMÜŞ KEŞFİ",       "İlk Gümüş Madenini aç (22 Cr/adet)",                        1800d,   25d),
+            new MissionDefinition("AŞAMA 3 (2/2) · GÜMÜŞ KAZIMI",      "Tüm 10 madeni aç ve 150 Gümüş sat",                         3500d,   40d),
+            new MissionDefinition("AŞAMA 4 (1/2) · TAM OTOMASYON",     "Tüm 10 madene otomasyon kur ve haritayı %100 bitir",        8000d,   60d),
+            new MissionDefinition("AŞAMA 4 (2/2) · GEÇİŞ ROKETİ",      "Geçiş Roketini 25.0K Krediyle açıp sonraki gezegene uç",   20000d,  120d),
         };
 
         private int currentMissionIndex;
@@ -149,14 +149,10 @@ namespace AstroCore.Progression
             MissionDefinition m = ActiveMission;
             if (m.RewardCredits > 0d) EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(m.RewardCredits));
             if (m.RewardShards > 0d) EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(m.RewardShards));
-            if (m.RewardGold > 0d) EconomyManager.Instance.AddCurrency(CurrencyType.GoldIngots, new BigNumber(m.RewardGold));
-            if (m.RewardFuel > 0d) EconomyManager.Instance.AddCurrency(CurrencyType.PlasmaFuel, new BigNumber(m.RewardFuel));
 
             currentMissionIndex++;
 
-            string rewardSummary = $"+{new BigNumber(m.RewardCredits).ToShortString()} Cr · +{m.RewardShards:0} Kr";
-            if (m.RewardGold > 0d) rewardSummary += $" · +{m.RewardGold:0} Altın";
-            if (m.RewardFuel > 0d) rewardSummary += $" · +{m.RewardFuel:0} Yakıt";
+            string rewardSummary = $"+{new BigNumber(m.RewardCredits).ToShortString()} Kredi · +{m.RewardShards:0} Araştırma Parçası";
 
             ColonyBaseController.Instance?.ShowToast($"GÖREV ÖDÜLÜ ALINDI: {rewardSummary}!", new Color(0.26f, 1.00f, 0.62f));
             OnMissionStateChanged?.Invoke();
@@ -167,10 +163,7 @@ namespace AstroCore.Progression
         {
             if (AllMissionsCompleted) return "";
             MissionDefinition m = ActiveMission;
-            string s = $"+{new BigNumber(m.RewardCredits).ToShortString()} Cr · +{m.RewardShards:0} Kr";
-            if (m.RewardGold > 0d) s += $" · +{m.RewardGold:0} Altın";
-            if (m.RewardFuel > 0d) s += $" · +{m.RewardFuel:0} Yakıt";
-            return s;
+            return $"+{new BigNumber(m.RewardCredits).ToShortString()} Cr · +{m.RewardShards:0} Parça";
         }
 
         public void RestoreMissionIndex(int savedIdx)

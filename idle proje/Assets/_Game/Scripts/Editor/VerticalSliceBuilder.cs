@@ -311,12 +311,12 @@ namespace AstroCore.EditorTools
         {
             var specs = new (CrateType type, string name, CurrencyType costCur, double cost, CurrencyType rewardCur, double minR, double maxR)[]
             {
-                (CrateType.SupplyCrate,    "Supply Crate",     CurrencyType.GalacticCredits,  5000d, CurrencyType.GalacticCredits,  6500d,  9500d),
-                (CrateType.RareChest,      "Rare Chest",       CurrencyType.CrystalShards,     100d, CurrencyType.GoldIngots,         15d,    35d),
-                (CrateType.LegendaryVault, "Legendary Vault",  CurrencyType.GalacticCredits,     0d, CurrencyType.GoldIngots,         60d,   120d),
-                (CrateType.DroneCapsule,   "Drone Capsule",    CurrencyType.CrystalShards,     200d, CurrencyType.PlasmaFuel,         45d,    90d),
-                (CrateType.PlanetReward,   "Plasma Fuel Pack", CurrencyType.GalacticCredits, 12000d, CurrencyType.PlasmaFuel,         80d,   140d),
-                (CrateType.MysteryPod,     "2X Speed Boost",   CurrencyType.CrystalShards,     150d, CurrencyType.GalacticCredits, 10000d, 18000d)
+                (CrateType.SupplyCrate,    "Supply Crate",       CurrencyType.GalacticCredits,  5000d, CurrencyType.GalacticCredits,  6500d,  9500d),
+                (CrateType.RareChest,      "Research Cache",     CurrencyType.GalacticCredits,  8000d, CurrencyType.CrystalShards,      12d,    25d),
+                (CrateType.LegendaryVault, "Legendary Vault",    CurrencyType.GalacticCredits,     0d, CurrencyType.CrystalShards,      25d,    50d),
+                (CrateType.DroneCapsule,   "Drone Capsule",      CurrencyType.CrystalShards,     200d, CurrencyType.GalacticCredits, 15000d, 25000d),
+                (CrateType.PlanetReward,   "Research Pack",      CurrencyType.GalacticCredits, 12000d, CurrencyType.CrystalShards,      30d,    55d),
+                (CrateType.MysteryPod,     "2X Speed Boost",     CurrencyType.CrystalShards,     150d, CurrencyType.GalacticCredits, 10000d, 18000d)
             };
 
             var list = new List<CrateDefinitionSO>();
@@ -356,13 +356,13 @@ namespace AstroCore.EditorTools
             }
             d.days = new List<DailyRewardEntry>
             {
-                new DailyRewardEntry { dayNumber = 1, label = "Space Credits", currency = CurrencyType.GalacticCredits, amount = 250d },
-                new DailyRewardEntry { dayNumber = 2, label = "Crystal Shards", currency = CurrencyType.CrystalShards, amount = 25d },
-                new DailyRewardEntry { dayNumber = 3, label = "Plasma Fuel", currency = CurrencyType.PlasmaFuel, amount = 30d },
-                new DailyRewardEntry { dayNumber = 4, label = "Gold Ingot", currency = CurrencyType.GoldIngots, amount = 15d },
-                new DailyRewardEntry { dayNumber = 5, label = "Rare Chest", currency = CurrencyType.GalacticCredits, amount = 600d },
-                new DailyRewardEntry { dayNumber = 6, label = "Mystery Pod", currency = CurrencyType.CrystalShards, amount = 50d },
-                new DailyRewardEntry { dayNumber = 7, label = "Grand Prize", currency = CurrencyType.GalacticCredits, amount = 2000d }
+                new DailyRewardEntry { dayNumber = 1, label = "Kredi Paketi",       currency = CurrencyType.GalacticCredits, amount = 250d },
+                new DailyRewardEntry { dayNumber = 2, label = "Araştırma Parçası",  currency = CurrencyType.CrystalShards,   amount = 10d },
+                new DailyRewardEntry { dayNumber = 3, label = "Kredi Paketi",       currency = CurrencyType.GalacticCredits, amount = 500d },
+                new DailyRewardEntry { dayNumber = 4, label = "Araştırma Parçası",  currency = CurrencyType.CrystalShards,   amount = 18d },
+                new DailyRewardEntry { dayNumber = 5, label = "Büyük Kredi",        currency = CurrencyType.GalacticCredits, amount = 900d },
+                new DailyRewardEntry { dayNumber = 6, label = "Araştırma Parçası",  currency = CurrencyType.CrystalShards,   amount = 30d },
+                new DailyRewardEntry { dayNumber = 7, label = "Büyük Ödül",         currency = CurrencyType.GalacticCredits, amount = 2500d }
             };
             EditorUtility.SetDirty(d);
             return d;
@@ -520,21 +520,24 @@ namespace AstroCore.EditorTools
             bgImg.color = Color.white;
             bgImg.raycastTarget = false;
 
-            // ÜST 3 PARA BİRİMİ KAPSÜLÜ (Birebir konsept renkleri ve dikey-orta hizalı sayaçlar)
+            // ÜST 2 PARA BİRİMİ KAPSÜLÜ (Kredi + Araştırma Parçası — gereksiz 3. simge gizlendi!)
             TMP_Text crTxt = CreateNormalizedMenuCounter(
                 "CreditsValueText", artRoot.transform,
                 154f, 58f, 296f, 118f,
-                "18,760", 36f, new Color(1.00f, 0.87f, 0.45f, 1f), TextAlignmentOptions.MidlineLeft);
+                "0", 36f, new Color(1.00f, 0.87f, 0.45f, 1f), TextAlignmentOptions.MidlineLeft);
 
             TMP_Text shTxt = CreateNormalizedMenuCounter(
                 "ShardsValueText", artRoot.transform,
                 426f, 58f, 572f, 118f,
-                "201", 36f, new Color(0.84f, 0.64f, 1.00f, 1f), TextAlignmentOptions.MidlineLeft);
+                "0", 36f, new Color(0.84f, 0.64f, 1.00f, 1f), TextAlignmentOptions.MidlineLeft);
 
-            TMP_Text rightGoldTxt = CreateNormalizedMenuCounter(
-                "RightGoldValueText", artRoot.transform,
-                1654f, 58f, 1774f, 118f,
-                "180", 36f, new Color(0.52f, 0.91f, 1.00f, 1f), TextAlignmentOptions.Midline);
+            // Ana menü arka planındaki gereksiz sağ üst 3. para kapsülünü temiz koyu plakayla kapat
+            var coverGo = new GameObject("HideUnusedThirdCurrency");
+            coverGo.transform.SetParent(artRoot.transform, false);
+            SetNormalizedMenuBox1080(coverGo, 1545f, 44f, 1890f, 134f);
+            var coverImg = coverGo.AddComponent<UnityEngine.UI.Image>();
+            coverImg.color = new Color(0.03f, 0.06f, 0.13f, 0.96f);
+            coverImg.raycastTarget = false;
 
             // SOL ORTA: "KARAKTER SEÇ" 3D Karakter Seçim Kartı (Sağdaki DAILY REWARD kartıyla tam simetrik!)
             var charSelectBtn = CreateExactMainMenuButton("CharacterSelectCard", artRoot.transform, 70f, 666f, 230f, 804f, GetSprite(sprites, "MainMenu_Btn_Characters_Exact"), includeBottomLabelHitbox: true);
@@ -554,7 +557,7 @@ namespace AstroCore.EditorTools
             var dailyBtn = CreateExactMainMenuButton("DailyRewardCard", artRoot.transform, 1506f, 868f, 1666f, 1028f, GetSprite(sprites, "MainMenu_Btn_DailyReward_Exact"), includeBottomLabelHitbox: true);
             var settingsBtn = CreateExactMainMenuButton("SettingsCard", artRoot.transform, 1692f, 868f, 1852f, 1028f, GetSprite(sprites, "MainMenu_Btn_Settings_Exact"), includeBottomLabelHitbox: true);
 
-            view.WireReferences(playBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, null, settingsBtn, crTxt, shTxt, rightGoldTxt, charSelectBtn);
+            view.WireReferences(playBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, null, settingsBtn, crTxt, shTxt, null, charSelectBtn);
         }
 
         private static void SetNormalizedMenuBox1080(GameObject go, float x1, float y1, float x2, float y2)
@@ -645,15 +648,14 @@ namespace AstroCore.EditorTools
                 out TMP_Text pName,
                 out TMP_Text pPct);
 
-            TMP_Text crTxt = CreateHudCurrencyBadge("CreditsBadge", "CreditsText", parent, new Vector2(544f, -18f), new Vector2(276f, 86f), GetSprite(sprites, "Hud_Pill_Credits_Exact"), "0");
-            TMP_Text shTxt = CreateHudCurrencyBadge("ShardsBadge", "ShardsText", parent, new Vector2(838f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Shards_Exact"), "0");
-            TMP_Text fuTxt = CreateHudCurrencyBadge("FuelBadge", "FuelText", parent, new Vector2(1124f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Fuel_Exact"), "0");
-            TMP_Text goTxt = CreateHudCurrencyBadge("GoldBadge", "GoldText", parent, new Vector2(1410f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Gold_Exact"), "0");
+            // Sadece 2 temiz para birimi: Kredi (Oyun Parası) + Araştırma Parçası (Şansa Bağlı AR-GE Parçası)
+            TMP_Text crTxt = CreateHudCurrencyBadge("CreditsBadge", "CreditsText", parent, new Vector2(560f, -18f), new Vector2(290f, 86f), GetSprite(sprites, "Hud_Pill_Credits_Exact"), "0");
+            TMP_Text shTxt = CreateHudCurrencyBadge("ShardsBadge", "ShardsText", parent, new Vector2(876f, -18f), new Vector2(290f, 86f), GetSprite(sprites, "Hud_Pill_Shards_Exact"), "0");
 
             // Sağ Üst Duraklatma (Pause) Butonu - üst kapsüllerle aynı hizada
             var pauseBtn = CreateHudPauseButton(parent, GetSprite(sprites, "Pause_Btn_HUD_Exact"));
 
-            view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, fuTxt, goTxt, null, null, null, null, null, null, null, null, null, null, null, pauseBtn);
+            view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, null, null, null, null, null, null, null, null, null, null, null, null, null, pauseBtn);
             CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
             BuildInventoryHotbarUI(parent, sprites);
             BuildFirstPersonCrosshairUI(parent);
@@ -2548,7 +2550,7 @@ namespace AstroCore.EditorTools
             passiveTxt.color = new Color(0.84f, 0.92f, 0.98f, 1f);
 
             TMP_Text balTxt = CreateLabel(
-                "CurrencyBalancesText", winBody.transform, "KRİSTAL: 0  |  ALTIN: 0  |  YAKIT: 0",
+                "CurrencyBalancesText", winBody.transform, "ARAŞTIRMA PARÇASI: 0  ·  (Maden kazarken şansa bağlı düşer)",
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
                 new Vector2(28f, -92f), new Vector2(-56f, 24f),
                 17, TextAlignmentOptions.Left);

@@ -19,9 +19,9 @@ MonoBehaviour:
   costAmount: 200
   lootTable:
   - label: "Ana \xD6d\xFCl"
-    currency: 4
-    minAmount: 45
-    maxAmount: 90
+    currency: 0
+    minAmount: 15000
+    maxAmount: 25000
     weight: 75
   - label: Bonus Kredi
     currency: 0

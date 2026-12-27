@@ -14,30 +14,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.DailyRewardScheduleSO
   days:
   - dayNumber: 1
-    label: Space Credits
+    label: Kredi Paketi
     currency: 0
     amount: 250
   - dayNumber: 2
-    label: Crystal Shards
+    label: "Ara\u015Ft\u0131rma Par\xE7as\u0131"
     currency: 3
-    amount: 25
+    amount: 10
   - dayNumber: 3
-    label: Plasma Fuel
-    currency: 4
-    amount: 30
+    label: Kredi Paketi
+    currency: 0
+    amount: 500
   - dayNumber: 4
-    label: Gold Ingot
-    currency: 5
-    amount: 15
-  - dayNumber: 5
-    label: Rare Chest
-    currency: 0
-    amount: 600
-  - dayNumber: 6
-    label: Mystery Pod
+    label: "Ara\u015Ft\u0131rma Par\xE7as\u0131"
     currency: 3
-    amount: 50
-  - dayNumber: 7
-    label: Grand Prize
+    amount: 18
+  - dayNumber: 5
+    label: "B\xFCy\xFCk Kredi"
     currency: 0
-    amount: 2000
+    amount: 900
+  - dayNumber: 6
+    label: "Ara\u015Ft\u0131rma Par\xE7as\u0131"
+    currency: 3
+    amount: 30
+  - dayNumber: 7
+    label: "B\xFCy\xFCk \xD6d\xFCl"
+    currency: 0
+    amount: 2500

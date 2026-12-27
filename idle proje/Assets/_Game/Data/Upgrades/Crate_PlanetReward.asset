@@ -13,15 +13,15 @@ MonoBehaviour:
   m_Name: Crate_PlanetReward
   m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.CrateDefinitionSO
   crateType: 4
-  displayName: Plasma Fuel Pack
+  displayName: Research Pack
   description: "Temel uzay kredisi ve kristal par\xE7alar\u0131 i\xE7erir."
   costCurrency: 0
   costAmount: 12000
   lootTable:
   - label: "Ana \xD6d\xFCl"
-    currency: 4
-    minAmount: 80
-    maxAmount: 140
+    currency: 3
+    minAmount: 30
+    maxAmount: 55
     weight: 75
   - label: Bonus Kredi
     currency: 0
