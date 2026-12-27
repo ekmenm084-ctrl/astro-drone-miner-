@@ -4,19 +4,68 @@ using AstroCore.Core;
 using AstroCore.Economy;
 using AstroCore.SaveSystem;
 using UnityEditor;
+using UnityEditor.Toolbars;
 using UnityEngine;
 
 namespace AstroCore.EditorTools
 {
     /// <summary>
-    /// SADECE Unity Editor içinde çalışan (oyun build'lerine asla dahil edilmeyen) geliştirici test kısayolları.
+    /// SADECE Unity Editor içinde çalışan (oyun build'lerine asla dahil edilmeyen) geliştirici test araçları.
+    /// Üst Unity 6 Araç Çubuğunda "∞ Sınırsız Kaynak" butonu olarak görünür (F9 kısayolu ile aynı işlevi yapar).
     /// F9: Tüm kaynakları (Kredi, Kristal, Yakıt, Altın) anında sınırsız (999M) yapar.
     /// F10: İlk 3 madeni + 2 otomatik kazıcıyı açarak Drone teknolojisini hemen test edilebilir hale getirir.
     /// F11: Tüm kaynakları ve ilerlemeyi temiz sıfırlar.
     /// </summary>
+    [InitializeOnLoad]
     public static class EditorResourceCheats
     {
+        private const string PendingGrantKey = "AstroCore_PendingUnlimitedGrant";
         private static readonly BigNumber UnlimitedAmount = new BigNumber(999_999_999d);
+
+        static EditorResourceCheats()
+        {
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+        }
+
+        [MainToolbarElement("AstroCore/Sınırsız Kaynak", defaultDockPosition = MainToolbarDockPosition.Left, defaultDockIndex = 100)]
+        public static MainToolbarElement CreateUnlimitedResourcesToolbarButton()
+        {
+            Texture2D icon = EditorGUIUtility.IconContent("d_Favorite").image as Texture2D;
+            var content = new MainToolbarContent(
+                "∞ Sınırsız Kaynak",
+                icon,
+                "Tüm kaynakları (Kredi, Kristal, Yakıt, Altın) anında sınırsız (999M) yapar (Kısayol: F9).");
+            return new MainToolbarButton(content, OnToolbarUnlimitedClicked);
+        }
+
+        private static void OnToolbarUnlimitedClicked()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                GrantUnlimitedResources();
+                return;
+            }
+
+            // Play Mode kapalıysa tek tıkla başlatıp açıldığı anda sınırsız kaynakları uygula
+            SessionState.SetBool(PendingGrantKey, true);
+            EditorApplication.isPlaying = true;
+        }
+
+        private static void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(PendingGrantKey, false))
+            {
+                SessionState.SetBool(PendingGrantKey, false);
+                EditorApplication.delayCall += () =>
+                {
+                    if (EditorApplication.isPlaying)
+                    {
+                        GrantUnlimitedResources();
+                    }
+                };
+            }
+        }
 
         [MenuItem("AstroCore/Editor Debug/Sınırsız Kaynak Ver (Play Mode) _F9", false, 10)]
         public static void GrantUnlimitedResources()
