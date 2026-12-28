@@ -652,10 +652,11 @@ namespace AstroCore.EditorTools
             TMP_Text crTxt = CreateHudCurrencyBadge("CreditsBadge", "CreditsText", parent, new Vector2(560f, -18f), new Vector2(290f, 86f), GetSprite(sprites, "Hud_Pill_Credits_Exact"), "0");
             TMP_Text shTxt = CreateHudCurrencyBadge("ShardsBadge", "ShardsText", parent, new Vector2(876f, -18f), new Vector2(290f, 86f), GetSprite(sprites, "Hud_Pill_Shards_Exact"), "0");
 
-            // Sağ Üst Duraklatma (Pause) Butonu - üst kapsüllerle aynı hizada
+            // Sağ Üst Duraklatma (Pause) ve Hızlı KAYDET Butonları - üst kapsüllerle aynı hizada
             var pauseBtn = CreateHudPauseButton(parent, GetSprite(sprites, "Pause_Btn_HUD_Exact"));
+            var saveHudBtn = CreateHudSaveButton(parent, out TMP_Text saveHudLbl, out UnityEngine.UI.Image saveHudBg);
 
-            view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, null, null, null, null, null, null, null, null, null, null, null, null, null, pauseBtn);
+            view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, null, null, null, null, null, null, null, null, null, null, null, null, null, pauseBtn, saveHudBtn, saveHudLbl, saveHudBg);
             CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
             BuildInventoryHotbarUI(parent, sprites);
             BuildFirstPersonCrosshairUI(parent);
@@ -1508,6 +1509,53 @@ namespace AstroCore.EditorTools
             cb.pressedColor = new Color(0.76f, 0.86f, 0.94f, 1f);
             cb.fadeDuration = 0.08f;
             btn.colors = cb;
+            return btn;
+        }
+
+        private static UnityEngine.UI.Button CreateHudSaveButton(Transform parent, out TMP_Text label, out UnityEngine.UI.Image fillImg)
+        {
+            Sprite rounded10 = CreateRoundedRectSprite("Hud_ModernBtn_R10", 10);
+
+            var go = new GameObject("SaveQuickButton");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-216f, -24f);
+            rt.sizeDelta = new Vector2(154f, 74f);
+
+            var borderImg = go.AddComponent<UnityEngine.UI.Image>();
+            borderImg.sprite = rounded10;
+            borderImg.type = UnityEngine.UI.Image.Type.Sliced;
+            borderImg.color = new Color(0.24f, 0.78f, 0.56f, 0.96f);
+            borderImg.raycastTarget = true;
+
+            var innerGo = new GameObject("Fill");
+            innerGo.transform.SetParent(go.transform, false);
+            var inRt = innerGo.AddComponent<RectTransform>();
+            inRt.anchorMin = Vector2.zero;
+            inRt.anchorMax = Vector2.one;
+            inRt.offsetMin = new Vector2(2f, 2f);
+            inRt.offsetMax = new Vector2(-2f, -2f);
+            fillImg = innerGo.AddComponent<UnityEngine.UI.Image>();
+            fillImg.sprite = rounded10;
+            fillImg.type = UnityEngine.UI.Image.Type.Sliced;
+            fillImg.color = new Color(0.06f, 0.16f, 0.24f, 0.94f);
+            fillImg.raycastTarget = false;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = borderImg;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.08f, 1.12f, 1.08f, 1f);
+            cb.pressedColor = new Color(0.84f, 0.92f, 0.88f, 1f);
+            cb.fadeDuration = 0.06f;
+            btn.colors = cb;
+
+            label = CreateLabel("Label", innerGo.transform, "KAYDET", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-12f, -6f), 20, TextAlignmentOptions.Center);
+            label.fontStyle = FontStyles.Bold;
+            label.color = new Color(0.84f, 1.00f, 0.92f, 1f);
             return btn;
         }
 
@@ -2937,12 +2985,53 @@ namespace AstroCore.EditorTools
             winImg.color = Color.white;
             winImg.raycastTarget = true;
 
-            var resumeBtn = CreatePauseMenuButton("ResumeButton", win.transform, 0.12f, 0.665f, 0.88f, 0.810f, GetSprite(sprites, "Pause_Btn_Resume_Exact"));
-            var settingsBtn = CreatePauseMenuButton("SettingsButton", win.transform, 0.12f, 0.505f, 0.88f, 0.650f, GetSprite(sprites, "Pause_Btn_Settings_Exact"));
-            var galaxyMapBtn = CreatePauseMenuButton("GalaxyMapButton", win.transform, 0.12f, 0.345f, 0.88f, 0.490f, GetSprite(sprites, "Pause_Btn_GalaxyMap_Exact"));
-            var mainMenuBtn = CreatePauseMenuButton("MainMenuButton", win.transform, 0.12f, 0.185f, 0.88f, 0.330f, GetSprite(sprites, "Pause_Btn_MainMenu_Exact"));
+            var resumeBtn = CreatePauseMenuButton("ResumeButton", win.transform, 0.12f, 0.690f, 0.88f, 0.822f, GetSprite(sprites, "Pause_Btn_Resume_Exact"));
+            var settingsBtn = CreatePauseMenuButton("SettingsButton", win.transform, 0.12f, 0.542f, 0.88f, 0.674f, GetSprite(sprites, "Pause_Btn_Settings_Exact"));
+            var galaxyMapBtn = CreatePauseMenuButton("GalaxyMapButton", win.transform, 0.12f, 0.394f, 0.88f, 0.526f, GetSprite(sprites, "Pause_Btn_GalaxyMap_Exact"));
+            var mainMenuBtn = CreatePauseMenuButton("MainMenuButton", win.transform, 0.12f, 0.246f, 0.88f, 0.378f, GetSprite(sprites, "Pause_Btn_MainMenu_Exact"));
 
-            view.WireReferences(resumeBtn, settingsBtn, galaxyMapBtn, mainMenuBtn);
+            // Pause Menüsü Alt Kısmında "OYUNU KAYDET" Butonu
+            Sprite rounded10 = CreateRoundedRectSprite("Hud_ModernBtn_R10", 10);
+            var saveGo = new GameObject("SaveGameButton");
+            saveGo.transform.SetParent(win.transform, false);
+            var sRt = saveGo.AddComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0.12f, 0.095f);
+            sRt.anchorMax = new Vector2(0.88f, 0.220f);
+            sRt.offsetMin = Vector2.zero;
+            sRt.offsetMax = Vector2.zero;
+
+            var saveBorder = saveGo.AddComponent<UnityEngine.UI.Image>();
+            saveBorder.sprite = rounded10;
+            saveBorder.type = UnityEngine.UI.Image.Type.Sliced;
+            saveBorder.color = new Color(0.28f, 0.88f, 0.60f, 0.98f);
+
+            var saveFillGo = new GameObject("Fill");
+            saveFillGo.transform.SetParent(saveGo.transform, false);
+            var sfRt = saveFillGo.AddComponent<RectTransform>();
+            sfRt.anchorMin = Vector2.zero;
+            sfRt.anchorMax = Vector2.one;
+            sfRt.offsetMin = new Vector2(2.5f, 2.5f);
+            sfRt.offsetMax = new Vector2(-2.5f, -2.5f);
+            var saveBg = saveFillGo.AddComponent<UnityEngine.UI.Image>();
+            saveBg.sprite = rounded10;
+            saveBg.type = UnityEngine.UI.Image.Type.Sliced;
+            saveBg.color = new Color(0.11f, 0.44f, 0.28f, 1f);
+            saveBg.raycastTarget = false;
+
+            var saveBtn = saveGo.AddComponent<UnityEngine.UI.Button>();
+            saveBtn.targetGraphic = saveBorder;
+            var scb = saveBtn.colors;
+            scb.normalColor = Color.white;
+            scb.highlightedColor = new Color(1.08f, 1.12f, 1.08f, 1f);
+            scb.pressedColor = new Color(0.82f, 0.92f, 0.86f, 1f);
+            scb.fadeDuration = 0.06f;
+            saveBtn.colors = scb;
+
+            TMP_Text saveLbl = CreateLabel("SaveLabel", saveFillGo.transform, "OYUNU KAYDET", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-16f, -6f), 28, TextAlignmentOptions.Center);
+            saveLbl.fontStyle = FontStyles.Bold;
+            saveLbl.color = Color.white;
+
+            view.WireReferences(resumeBtn, settingsBtn, galaxyMapBtn, mainMenuBtn, saveBtn, saveLbl, saveBg);
         }
 
         private static UnityEngine.UI.Button CreatePauseMenuButton(

@@ -1,6 +1,7 @@
 using AstroCore.Core;
 using AstroCore.Economy;
 using AstroCore.Planets;
+using AstroCore.SaveSystem;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -29,6 +30,13 @@ namespace AstroCore.UI
         [SerializeField] private UnityEngine.UI.Button settingsButton;
         [SerializeField] private UnityEngine.UI.Button pauseButton;
         [SerializeField] private UnityEngine.UI.Button launchPlanetButton;
+        [SerializeField] private UnityEngine.UI.Button saveQuickButton;
+        [SerializeField] private TMP_Text saveQuickLabel;
+        [SerializeField] private UnityEngine.UI.Image saveQuickBackground;
+
+        private static readonly Color SaveHudIdle = new Color(0.06f, 0.16f, 0.24f, 0.94f);
+        private static readonly Color SaveHudDone = new Color(0.14f, 0.56f, 0.34f, 0.98f);
+        private float saveHudFeedbackTimer;
 
         [Header("Yükseltme Kartları")]
         [SerializeField] private UnityEngine.UI.Button upgradeSpeedButton;
@@ -46,6 +54,7 @@ namespace AstroCore.UI
             if (settingsButton != null) settingsButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.Settings));
             if (pauseButton != null) pauseButton.onClick.AddListener(() => UIManager.Instance?.OpenPause());
             if (launchPlanetButton != null) launchPlanetButton.onClick.AddListener(OnLaunchClicked);
+            if (saveQuickButton != null) saveQuickButton.onClick.AddListener(OnSaveQuickClicked);
 
             if (upgradeSpeedButton != null) upgradeSpeedButton.onClick.AddListener(() => BuyUpgrade(UpgradeCategory.MiningSpeed));
             if (upgradeCargoButton != null) upgradeCargoButton.onClick.AddListener(() => BuyUpgrade(UpgradeCategory.CargoCapacity));
@@ -54,12 +63,32 @@ namespace AstroCore.UI
 
         private void Update()
         {
+            if (saveHudFeedbackTimer > 0f)
+            {
+                saveHudFeedbackTimer -= Time.unscaledDeltaTime;
+                if (saveHudFeedbackTimer <= 0f)
+                {
+                    if (saveQuickLabel != null) saveQuickLabel.text = "KAYDET";
+                    if (saveQuickBackground != null) saveQuickBackground.color = SaveHudIdle;
+                }
+            }
+
             if (UIManager.Instance != null
                 && UIManager.Instance.CurrentScreen == UIScreenType.GameplayHUD
                 && Keyboard.current != null
                 && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 UIManager.Instance.OpenPause();
+            }
+        }
+
+        private void OnSaveQuickClicked()
+        {
+            if (SaveManager.Instance != null && SaveManager.Instance.SaveNowWithToast())
+            {
+                saveHudFeedbackTimer = 2.0f;
+                if (saveQuickLabel != null) saveQuickLabel.text = "✓ KAYDEDİLDİ";
+                if (saveQuickBackground != null) saveQuickBackground.color = SaveHudDone;
             }
         }
 
@@ -88,12 +117,16 @@ namespace AstroCore.UI
             UnityEngine.UI.Button speedBtn, TMP_Text speedLbl,
             UnityEngine.UI.Button cargoBtn, TMP_Text cargoLbl,
             UnityEngine.UI.Button droneBtn, TMP_Text droneLbl,
-            UnityEngine.UI.Button pauseBtn = null)
+            UnityEngine.UI.Button pauseBtn = null,
+            UnityEngine.UI.Button saveBtn = null,
+            TMP_Text saveLbl = null,
+            UnityEngine.UI.Image saveBg = null)
         {
             planetNameText = planetName; planetPercentText = planetPct; planetProgressSlider = progSlider;
             creditsText = credits; shardsText = shards; fuelText = fuel; goldText = gold;
             menuButton = menuBtn; galaxyMapButton = mapBtn; shopButton = shopBtn;
             settingsButton = settingsBtn; pauseButton = pauseBtn; launchPlanetButton = launchBtn;
+            saveQuickButton = saveBtn; saveQuickLabel = saveLbl; saveQuickBackground = saveBg;
             upgradeSpeedButton = speedBtn; upgradeSpeedLabel = speedLbl;
             upgradeCargoButton = cargoBtn; upgradeCargoLabel = cargoLbl;
             upgradeDroneButton = droneBtn; upgradeDroneLabel = droneLbl;

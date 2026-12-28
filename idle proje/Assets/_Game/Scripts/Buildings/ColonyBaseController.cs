@@ -559,6 +559,31 @@ namespace AstroCore.Buildings
             OnBaseStateChanged?.Invoke();
         }
 
+        public void RestoreFullBaseState(
+            double carryIron, double carrySulfur, double carrySilver,
+            double storeIron, double storeSulfur, double storeSilver,
+            int siloLvl, int manualHits, double depositedOre,
+            double soldAll, double soldSilver, double soldCredits)
+        {
+            carriedIronOre = Math.Max(0d, carryIron);
+            carriedSulfurOre = Math.Max(0d, carrySulfur);
+            carriedSilverOre = Math.Max(0d, carrySilver);
+            storedIronOre = Math.Max(0d, storeIron);
+            storedSulfurOre = Math.Max(0d, storeSulfur);
+            storedSilverOre = Math.Max(0d, storeSilver);
+            siloStorageLevel = Mathf.Max(1, siloLvl);
+            totalManualHits = Mathf.Max(0, manualHits);
+            totalPlayerDepositedOre = Math.Max(0d, depositedOre);
+            totalSoldAllOre = Math.Max(0d, soldAll);
+            totalSoldSilverOre = Math.Max(0d, soldSilver);
+            totalPlayerSoldCredits = Math.Max(0d, soldCredits);
+            if (linkedRefinery != null)
+            {
+                linkedRefinery.SetLevel(siloStorageLevel);
+            }
+            OnBaseStateChanged?.Invoke();
+        }
+
         public void ShowToast(string message, Color color)
         {
             OnGameplayToast?.Invoke(message, color);

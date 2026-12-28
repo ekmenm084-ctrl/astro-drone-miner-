@@ -51,11 +51,22 @@ namespace AstroCore.SaveSystem
         public int launchpadLevel = 1;
         public List<string> automatedMineNames = new List<string>();
         public List<string> unlockedMineNames = new List<string>();
+        public List<string> mineLevelNames = new List<string>();
+        public List<int> mineLevels = new List<int>();
         public int purchasedMiningDrones;
         public double depotIronOre;
         public double depotSulfurOre;
         public double depotSilverOre;
         public bool isWarpRocketUnlocked;
+        public double carriedIronOre;
+        public double carriedSulfurOre;
+        public double carriedSilverOre;
+        public double storedIronOre;
+        public double storedSulfurOre;
+        public double storedSilverOre;
+        public int siloStorageLevel = 1;
+        public int totalManualHits;
+        public double totalPlayerDepositedOre;
         public double totalSoldAllOre;
         public double totalSoldSilverOre;
         public double totalSoldCredits;
@@ -126,6 +137,11 @@ namespace AstroCore.SaveSystem
             if (pauseStatus) SaveNow();
         }
 
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) SaveNow();
+        }
+
         private void OnApplicationQuit()
         {
             SaveNow();
@@ -136,7 +152,19 @@ namespace AstroCore.SaveSystem
             if (Instance == this) Instance = null;
         }
 
-        public void SaveNow()
+        public bool SaveNowWithToast()
+        {
+            bool ok = SaveNow();
+            if (ok)
+            {
+                ColonyBaseController.Instance?.ShowToast(
+                    "OYUN KAYDEDİLDİ! Tüm ilerlemen güvende.",
+                    new Color(0.24f, 1.00f, 0.62f));
+            }
+            return ok;
+        }
+
+        public bool SaveNow()
         {
             var data = new GameSaveData
             {
@@ -196,19 +224,31 @@ namespace AstroCore.SaveSystem
 
             if (ColonyBaseController.Instance != null)
             {
-                data.totalSoldAllOre = ColonyBaseController.Instance.TotalSoldAllOre;
-                data.totalSoldSilverOre = ColonyBaseController.Instance.TotalSoldSilverOre;
-                data.totalSoldCredits = ColonyBaseController.Instance.TotalPlayerSoldCredits;
+                var bc = ColonyBaseController.Instance;
+                data.carriedIronOre = bc.CarriedIronOre;
+                data.carriedSulfurOre = bc.CarriedSulfurOre;
+                data.carriedSilverOre = bc.CarriedSilverOre;
+                data.storedIronOre = bc.StoredIronOre;
+                data.storedSulfurOre = bc.StoredSulfurOre;
+                data.storedSilverOre = bc.StoredSilverOre;
+                data.siloStorageLevel = bc.SiloStorageLevel;
+                data.totalManualHits = bc.TotalManualHits;
+                data.totalPlayerDepositedOre = bc.TotalPlayerDepositedOre;
+                data.totalSoldAllOre = bc.TotalSoldAllOre;
+                data.totalSoldSilverOre = bc.TotalSoldSilverOre;
+                data.totalSoldCredits = bc.TotalPlayerSoldCredits;
             }
 
             try
             {
                 string json = JsonUtility.ToJson(data, prettyPrint: true);
                 File.WriteAllText(SaveFilePath, json);
+                return true;
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"[SaveManager] Kayıt yazılamadı: {ex.Message}");
+                return false;
             }
         }
 
@@ -278,7 +318,11 @@ namespace AstroCore.SaveSystem
 
                 if (ColonyBaseController.Instance != null)
                 {
-                    ColonyBaseController.Instance.RestoreSoldTotals(data.totalSoldAllOre, data.totalSoldSilverOre, data.totalSoldCredits);
+                    ColonyBaseController.Instance.RestoreFullBaseState(
+                        data.carriedIronOre, data.carriedSulfurOre, data.carriedSilverOre,
+                        data.storedIronOre, data.storedSulfurOre, data.storedSilverOre,
+                        Mathf.Max(1, data.siloStorageLevel), data.totalManualHits, data.totalPlayerDepositedOre,
+                        data.totalSoldAllOre, data.totalSoldSilverOre, data.totalSoldCredits);
                 }
 
                 if (data.settings != null)
@@ -398,6 +442,8 @@ namespace AstroCore.SaveSystem
         {
             data.automatedMineNames.Clear();
             data.unlockedMineNames.Clear();
+            data.mineLevelNames.Clear();
+            data.mineLevels.Clear();
             MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
             for (int i = 0; i < mines.Length; i++)
             {
@@ -409,6 +455,8 @@ namespace AstroCore.SaveSystem
                 {
                     data.automatedMineNames.Add(mines[i].name);
                 }
+                data.mineLevelNames.Add(mines[i].name);
+                data.mineLevels.Add(mines[i].Level);
 
                 if (mines[i].name.Contains("02") || mines[i].transform.position.x > 0f)
                     data.mine02Level = mines[i].Level;
@@ -440,6 +488,16 @@ namespace AstroCore.SaveSystem
         {
             var autoSet = new HashSet<string>(data.automatedMineNames ?? new List<string>());
             var unlockSet = new HashSet<string>(data.unlockedMineNames ?? new List<string>());
+            var levelMap = new Dictionary<string, int>();
+            if (data.mineLevelNames != null && data.mineLevels != null)
+            {
+                int cnt = Math.Min(data.mineLevelNames.Count, data.mineLevels.Count);
+                for (int i = 0; i < cnt; i++)
+                {
+                    if (!string.IsNullOrEmpty(data.mineLevelNames[i]))
+                        levelMap[data.mineLevelNames[i]] = Mathf.Max(1, data.mineLevels[i]);
+                }
+            }
             MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
             for (int i = 0; i < mines.Length; i++)
             {
@@ -448,7 +506,9 @@ namespace AstroCore.SaveSystem
                 mines[i].SetUnlockedForRestore(unlocked);
                 mines[i].SetAutomatedRigForRestore(unlocked && autoSet.Contains(mines[i].name));
 
-                if (mines[i].name.Contains("02") || mines[i].transform.position.x > 0f)
+                if (levelMap.TryGetValue(mines[i].name, out int savedLvl))
+                    mines[i].SetLevel(savedLvl);
+                else if (mines[i].name.Contains("02") || mines[i].transform.position.x > 0f)
                     mines[i].SetLevel(Mathf.Max(1, data.mine02Level));
                 else
                     mines[i].SetLevel(Mathf.Max(1, data.mine01Level));
