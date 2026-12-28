@@ -76,6 +76,11 @@ namespace AstroCore.Characters
             {
                 gameObject.AddComponent<ColonyHeroActionController>();
             }
+            if (FindAnyObjectByType<Mining.NextMineGroundGuide>() == null)
+            {
+                var guideGo = new GameObject("NextMineGroundGuide");
+                guideGo.AddComponent<Mining.NextMineGroundGuide>();
+            }
             CacheWorldObstacles();
             SnapToSurface();
         }

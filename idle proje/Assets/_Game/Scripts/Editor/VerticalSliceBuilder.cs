@@ -398,6 +398,9 @@ namespace AstroCore.EditorTools
 
             var missionMgr = EnsureManager<MissionManager>(coreRoot, "MissionManager");
             EditorUtility.SetDirty(missionMgr);
+
+            var groundGuide = EnsureManager<NextMineGroundGuide>(coreRoot, "NextMineGroundGuide");
+            EditorUtility.SetDirty(groundGuide);
         }
 
         private static void EnsureMiningDepletionComponents(Scene scene)
