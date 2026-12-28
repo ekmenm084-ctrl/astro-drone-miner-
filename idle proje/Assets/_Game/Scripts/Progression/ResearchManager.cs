@@ -54,22 +54,22 @@ namespace AstroCore.Progression
         {
             new ResearchNodeInfo(
                 ResearchId.PlasmaPickaxe, "Plazma Kazma Kalibrasyonu", "+%25 Kazım Verimi / sv.",
-                CurrencyType.CrystalShards, 5d, 1.65d, 5, new Color(0.24f, 0.90f, 1.00f, 1f)),
+                CurrencyType.CrystalShards, 5d, 1.65d, 5, new Color(0.24f, 0.83f, 0.96f, 1f)),
             new ResearchNodeInfo(
                 ResearchId.NanoBackpack, "Nano-Kompresyon Çanta", "+15 Çanta & +%20 Drone Deposu / sv.",
-                CurrencyType.CrystalShards, 6d, 1.65d, 5, new Color(0.58f, 0.44f, 1.00f, 1f)),
+                CurrencyType.CrystalShards, 6d, 1.65d, 5, new Color(0.62f, 0.39f, 0.96f, 1f)),
             new ResearchNodeInfo(
                 ResearchId.SmeltingRefinery, "Yüksek Saflıkta Ergitme", "+%20 Cevher Satış Geliri / sv.",
-                CurrencyType.CrystalShards, 8d, 1.70d, 5, new Color(0.98f, 0.80f, 0.22f, 1f)),
+                CurrencyType.CrystalShards, 8d, 1.70d, 5, new Color(0.94f, 0.73f, 0.21f, 1f)),
             new ResearchNodeInfo(
                 ResearchId.DeepVeinScan, "Derin Damar Rezonansı", "+%35 Rezerv Yenilenme & +%25 Parça Şansı",
-                CurrencyType.CrystalShards, 10d, 1.70d, 5, new Color(0.32f, 0.96f, 0.62f, 1f)),
+                CurrencyType.CrystalShards, 10d, 1.70d, 5, new Color(0.28f, 0.84f, 0.47f, 1f)),
             new ResearchNodeInfo(
                 ResearchId.IonDroneThrusters, "İyon Drone Türbinleri", "+%22 Drone Hızı & +2 Hasat / sv.",
-                CurrencyType.CrystalShards, 14d, 1.75d, 5, new Color(1.00f, 0.56f, 0.16f, 1f)),
+                CurrencyType.CrystalShards, 14d, 1.75d, 5, new Color(0.94f, 0.47f, 0.16f, 1f)),
             new ResearchNodeInfo(
                 ResearchId.OrbitalWarpCore, "Yörünge Warp Çekirdeği", "+%25 Gezegen İlerlemesi / sv.",
-                CurrencyType.CrystalShards, 18d, 1.80d, 5, new Color(0.94f, 0.34f, 0.88f, 1f)),
+                CurrencyType.CrystalShards, 18d, 1.80d, 5, new Color(0.90f, 0.32f, 0.72f, 1f)),
         };
 
         private readonly int[] levels = new int[NodeCount];

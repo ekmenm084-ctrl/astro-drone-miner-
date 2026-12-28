@@ -45,9 +45,9 @@ namespace AstroCore.UI
 
         private static readonly Color BorderIdle = new Color(0.20f, 0.38f, 0.48f, 0.96f);
         private static readonly Color BorderReady = new Color(0.24f, 0.92f, 0.62f, 1.00f);
-        private static readonly Color BtnAffordable = new Color(0.11f, 0.50f, 0.28f, 1.00f);
-        private static readonly Color BtnLocked = new Color(0.11f, 0.17f, 0.24f, 0.96f);
-        private static readonly Color BtnMaxed = new Color(0.10f, 0.34f, 0.48f, 0.96f);
+        private static readonly Color BtnAffordable = new Color(0.204f, 0.659f, 0.325f, 1.00f); // Referans canlı zümrüt yeşil (#34A853)
+        private static readonly Color BtnLocked = new Color(0.196f, 0.251f, 0.306f, 1.00f);     // Referans mat çelik-antrasit (#32404E)
+        private static readonly Color BtnMaxed = new Color(0.094f, 0.353f, 0.455f, 1.00f);      // Maksimum seviye koyu petrol-camgöbeği
 
         public bool IsOpen => modalRoot != null && modalRoot.activeSelf;
 
@@ -205,15 +205,15 @@ namespace AstroCore.UI
             {
                 string passive = CharacterManager.Instance != null
                     ? CharacterManager.Instance.ActiveCharacterBonusText
-                    : "Komutan: +%15 Kredi Geliri";
-                characterPassiveText.text = $"AKTİF KARAKTER PASİFİ:  <color=#5DE28D>{passive}</color>";
+                    : "COMMANDER · +%15 Tüm Maden Geliri";
+                characterPassiveText.text = $"<color=#A8BACB>AKTİF KARAKTER PASİFİ:</color>  <color=#55D882>{passive}</color>";
             }
 
             if (currencyBalancesText != null)
             {
                 var econ = EconomyManager.Instance;
                 string shards = econ != null ? econ.GetBalance(CurrencyType.CrystalShards).ToShortString() : "0";
-                currencyBalancesText.text = $"<color=#C490FF>ARAŞTIRMA PARÇASI: {shards}</color>   <color=#70849A>·</color>   <color=#9CC2D8>(Maden kazarken şansa bağlı düşer)</color>";
+                currencyBalancesText.text = $"<color=#45D0F5>ARAŞTIRMA PARÇASI: {shards}</color>   <color=#556A7E>|</color>   <color=#96AEC2>Maden kazarken şansa bağlı düşer</color>";
             }
 
             if (nodeSlots == null || rm == null) return;
@@ -254,7 +254,7 @@ namespace AstroCore.UI
                         string curName = GetCurrencyName(info.Currency);
                         string costStr = rm.GetNextCost(id).ToShortString();
                         slot.actionLabel.text = $"ARAŞTIR  ({costStr} {curName})";
-                        slot.actionLabel.color = canAfford ? Color.white : new Color(0.62f, 0.72f, 0.82f, 1f);
+                        slot.actionLabel.color = canAfford ? Color.white : new Color(0.65f, 0.72f, 0.78f, 1f);
                     }
                 }
             }
