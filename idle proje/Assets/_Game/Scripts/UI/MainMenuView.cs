@@ -1,19 +1,25 @@
 using System;
 using System.Globalization;
+using AstroCore.Buildings;
 using AstroCore.Core;
 using AstroCore.Economy;
+using AstroCore.SaveSystem;
 using TMPro;
 using UnityEngine;
 
 namespace AstroCore.UI
 {
     /// <summary>
-    /// Ana Menü Ekranı: Oyna, Galaksi Haritası, Mağaza, Günlük Ödül, Ayarlar ve temel kaynak göstergeleri.
+    /// Ana Menü Ekranı: DEVAM ET, YENİ OYUN, OYUN YÜKLE, AYARLAR, ÇIKIŞ YAP,
+    /// KARAKTER SEÇ, GALAKSİ, HANGAR, MAĞAZA, GÜNLÜK ÖDÜL ve 2 canlı kaynak sayacı.
     /// </summary>
     public sealed class MainMenuView : MonoBehaviour
     {
         [Header("Butonlar")]
         [SerializeField] private UnityEngine.UI.Button playButton;
+        [SerializeField] private UnityEngine.UI.Button newGameButton;
+        [SerializeField] private UnityEngine.UI.Button loadGameButton;
+        [SerializeField] private UnityEngine.UI.Button quitButton;
         [SerializeField] private UnityEngine.UI.Button galaxyMapButton;
         [SerializeField] private UnityEngine.UI.Button quickGalaxyButton;
         [SerializeField] private UnityEngine.UI.Button hangarButton;
@@ -30,7 +36,10 @@ namespace AstroCore.UI
 
         private void Awake()
         {
-            if (playButton != null) playButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.GameplayHUD));
+            if (playButton != null) playButton.onClick.AddListener(OnContinueClicked);
+            if (newGameButton != null) newGameButton.onClick.AddListener(OnNewGameClicked);
+            if (loadGameButton != null) loadGameButton.onClick.AddListener(OnLoadGameClicked);
+            if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
             if (galaxyMapButton != null) galaxyMapButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.GalaxyMap));
             if (quickGalaxyButton != null) quickGalaxyButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.GalaxyMap));
             if (hangarButton != null) hangarButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.Hangar));
@@ -64,9 +73,15 @@ namespace AstroCore.UI
             TMP_Text credits,
             TMP_Text shards,
             TMP_Text rightCredits,
-            UnityEngine.UI.Button characterBtn = null)
+            UnityEngine.UI.Button characterBtn = null,
+            UnityEngine.UI.Button newGameBtn = null,
+            UnityEngine.UI.Button loadGameBtn = null,
+            UnityEngine.UI.Button quitBtn = null)
         {
             playButton = play;
+            newGameButton = newGameBtn;
+            loadGameButton = loadGameBtn;
+            quitButton = quitBtn;
             galaxyMapButton = map;
             quickGalaxyButton = quickMap;
             hangarButton = hangar;
@@ -78,6 +93,48 @@ namespace AstroCore.UI
             creditsText = credits;
             shardsText = shards;
             rightCreditsText = rightCredits;
+        }
+
+        private static void OnContinueClicked()
+        {
+            UIManager.Instance?.ShowScreen(UIScreenType.GameplayHUD);
+        }
+
+        private void OnNewGameClicked()
+        {
+            if (SaveManager.Instance != null)
+            {
+                SaveManager.Instance.ResetAllProgress();
+                SaveManager.Instance.SaveNow();
+            }
+            RefreshBalances();
+            UIManager.Instance?.ShowScreen(UIScreenType.GameplayHUD);
+            ColonyBaseController.Instance?.ShowToast("YENİ OYUN BAŞLADI! İlk Demir madenini kazmaya başla!", new Color(0.28f, 0.96f, 1.00f));
+        }
+
+        private void OnLoadGameClicked()
+        {
+            bool loaded = SaveManager.Instance != null && SaveManager.Instance.ReloadSavedGameFromDisk();
+            RefreshBalances();
+            UIManager.Instance?.ShowScreen(UIScreenType.GameplayHUD);
+            if (loaded)
+            {
+                ColonyBaseController.Instance?.ShowToast("KAYITLI OYUN YÜKLENDİ! Kaldığın yerden devam ediyorsun.", new Color(0.26f, 1.00f, 0.62f));
+            }
+            else
+            {
+                ColonyBaseController.Instance?.ShowToast("Kayıtlı oyun bulunamadı — yeni kolonide başlıyorsun!", new Color(1.00f, 0.78f, 0.24f));
+            }
+        }
+
+        private static void OnQuitClicked()
+        {
+            SaveManager.Instance?.SaveNow();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         private void OnCurrencyChanged(CurrencyChangedEvent evt) => RefreshBalances();

@@ -164,6 +164,7 @@ namespace AstroCore.EditorTools
                 if (importer != null)
                 {
                     bool highResExact = fileName == "MainMenu_Backdrop_Exact"
+                        || fileName.StartsWith("MainMenu_Btn_")
                         || fileName == "Settings_Dialog_Exact"
                         || fileName == "GalaxyMap_Backdrop_Exact"
                         || fileName == "DailyReward_Dialog_Exact"
@@ -515,7 +516,10 @@ namespace AstroCore.EditorTools
 
         private static void BuildConceptMainMenuPanel(Transform parent, MainMenuView view, Dictionary<string, Sprite> sprites)
         {
-            // Tam ekran 1:1 konsept ana menü tuvali (siyah kenar boşluğu olmadan %100 tam ekran kaplar)
+            // Tam ekran 1:1 yeni Ana Menü konsept tuvali (1398x736 orijinal görselden birebir!)
+            const float RefW = 1398f;
+            const float RefH = 736f;
+
             GameObject artRoot = CreateFullscreenPanel("MainMenuArtRoot", parent, Color.white);
             var bgImg = artRoot.GetComponent<UnityEngine.UI.Image>();
             bgImg.sprite = GetSprite(sprites, "MainMenu_Backdrop_Exact");
@@ -523,44 +527,115 @@ namespace AstroCore.EditorTools
             bgImg.color = Color.white;
             bgImg.raycastTarget = false;
 
-            // ÜST 2 PARA BİRİMİ KAPSÜLÜ (Kredi + Araştırma Parçası — gereksiz 3. simge gizlendi!)
-            TMP_Text crTxt = CreateNormalizedMenuCounter(
+            // SOL ÜST 2 CANLI PARA BİRİMİ KAPSÜLÜ (Kredi + Araştırma Parçası)
+            TMP_Text crTxt = CreateNormalizedMenuCounterRef(
                 "CreditsValueText", artRoot.transform,
-                154f, 58f, 296f, 118f,
-                "0", 36f, new Color(1.00f, 0.87f, 0.45f, 1f), TextAlignmentOptions.MidlineLeft);
+                100f, 45f, 219f, 76f, RefW, RefH,
+                "0", 30f, new Color(1.00f, 0.91f, 0.62f, 1f), TextAlignmentOptions.Midline);
 
-            TMP_Text shTxt = CreateNormalizedMenuCounter(
+            TMP_Text shTxt = CreateNormalizedMenuCounterRef(
                 "ShardsValueText", artRoot.transform,
-                426f, 58f, 572f, 118f,
-                "0", 36f, new Color(0.84f, 0.64f, 1.00f, 1f), TextAlignmentOptions.MidlineLeft);
+                300f, 45f, 412f, 76f, RefW, RefH,
+                "0", 30f, new Color(0.88f, 0.78f, 1.00f, 1f), TextAlignmentOptions.Midline);
 
-            // Ana menü arka planındaki gereksiz sağ üst 3. para kapsülünü temiz koyu plakayla kapat
-            var coverGo = new GameObject("HideUnusedThirdCurrency");
-            coverGo.transform.SetParent(artRoot.transform, false);
-            SetNormalizedMenuBox1080(coverGo, 1545f, 44f, 1890f, 134f);
-            var coverImg = coverGo.AddComponent<UnityEngine.UI.Image>();
-            coverImg.color = new Color(0.03f, 0.06f, 0.13f, 0.96f);
-            coverImg.raycastTarget = false;
+            // SOL ORTA: KARAKTER SEÇ
+            var charSelectBtn = CreateExactMainMenuButtonRef("CharacterSelectCard", artRoot.transform, 44f, 472f, 148f, 574f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_CharSelect_New"), includeBottomLabelHitbox: true);
 
-            // SOL ORTA: "KARAKTER SEÇ" 3D Karakter Seçim Kartı (Sağdaki DAILY REWARD kartıyla tam simetrik!)
-            var charSelectBtn = CreateExactMainMenuButton("CharacterSelectCard", artRoot.transform, 70f, 666f, 230f, 804f, GetSprite(sprites, "MainMenu_Btn_Characters_Exact"), includeBottomLabelHitbox: true);
-            TMP_Text charBtnLbl = CreateNormalizedMenuCounter("CharacterSelectLabel", artRoot.transform, 52f, 806f, 248f, 844f, "KARAKTER SEÇ", 24f, Color.white, TextAlignmentOptions.Midline);
-            charBtnLbl.outlineWidth = 0.2f;
-            charBtnLbl.outlineColor = new Color(0.02f, 0.06f, 0.14f, 0.95f);
+            // SOL ALT 3 KART: GALAKSİ | HANGAR | MAĞAZA
+            var mapBtn    = CreateExactMainMenuButtonRef("GalaxyMapCard", artRoot.transform,  44f, 603f, 148f, 705f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_Galaxy_New"), includeBottomLabelHitbox: true);
+            var hangarBtn = CreateExactMainMenuButtonRef("HangarCard",    artRoot.transform, 165f, 603f, 269f, 705f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_Hangar_New"), includeBottomLabelHitbox: true);
+            var shopBtn   = CreateExactMainMenuButtonRef("ShopCard",      artRoot.transform, 285f, 603f, 389f, 705f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_Shop_New"),   includeBottomLabelHitbox: true);
 
-            // SOL ALT 3 KART: GALAXY MAP | HANGAR | SHOP (Tek ve temiz GALAXY MAP butonu)
-            var mapBtn = CreateExactMainMenuButton("GalaxyMapCard", artRoot.transform, 70f, 868f, 230f, 1028f, GetSprite(sprites, "MainMenu_Btn_GalaxyMap_Exact"), includeBottomLabelHitbox: true);
-            var hangarBtn = CreateExactMainMenuButton("HangarCard", artRoot.transform, 256f, 868f, 416f, 1028f, GetSprite(sprites, "MainMenu_Btn_Hangar_Exact"), includeBottomLabelHitbox: true);
-            var shopBtn = CreateExactMainMenuButton("ShopCard", artRoot.transform, 442f, 868f, 602f, 1028f, GetSprite(sprites, "MainMenu_Btn_Shop_Exact"), includeBottomLabelHitbox: true);
+            // ORTA ÜST 2 ANA BUTON: ▶ DEVAM ET | ✦ YENİ OYUN
+            var continueBtn = CreateExactMainMenuButtonRef("ContinueButton", artRoot.transform, 461f, 586f, 697f, 657f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_Continue_New"), includeBottomLabelHitbox: false);
+            var newGameBtn  = CreateExactMainMenuButtonRef("NewGameButton",  artRoot.transform, 709f, 586f, 945f, 657f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_NewGame_New"),  includeBottomLabelHitbox: false);
 
-            // ORTA ALT: Parlak Neon Yeşil 3D PLAY Butonu
-            var playBtn = CreateExactMainMenuButton("PlayButton", artRoot.transform, 742f, 878f, 1178f, 1024f, GetSprite(sprites, "MainMenu_Btn_Play_Exact"), includeBottomLabelHitbox: false);
+            // ORTA ALT 3 BUTON: OYUN YÜKLE | AYARLAR | ÇIKIŞ YAP
+            var loadGameBtn = CreateExactMainMenuButtonRef("LoadGameButton", artRoot.transform, 462f, 668f, 634f, 718f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_LoadGame_New"), includeBottomLabelHitbox: false);
+            var settingsBtn = CreateExactMainMenuButtonRef("SettingsButton", artRoot.transform, 645f, 668f, 787f, 718f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_Settings_New"), includeBottomLabelHitbox: false);
+            var quitBtn     = CreateExactMainMenuButtonRef("QuitButton",     artRoot.transform, 797f, 668f, 945f, 718f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_Quit_New"),     includeBottomLabelHitbox: false);
 
-            // SAĞ ALT 2 KART: DAILY REWARD | SETTINGS (Tek ve temiz DAILY REWARD butonu!)
-            var dailyBtn = CreateExactMainMenuButton("DailyRewardCard", artRoot.transform, 1506f, 868f, 1666f, 1028f, GetSprite(sprites, "MainMenu_Btn_DailyReward_Exact"), includeBottomLabelHitbox: true);
-            var settingsBtn = CreateExactMainMenuButton("SettingsCard", artRoot.transform, 1692f, 868f, 1852f, 1028f, GetSprite(sprites, "MainMenu_Btn_Settings_Exact"), includeBottomLabelHitbox: true);
+            // SAĞ ALT: GÜNLÜK ÖDÜL
+            var dailyBtn = CreateExactMainMenuButtonRef("DailyRewardCard", artRoot.transform, 1260f, 603f, 1364f, 705f, RefW, RefH, GetSprite(sprites, "MainMenu_Btn_Daily_New"), includeBottomLabelHitbox: true);
 
-            view.WireReferences(playBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, null, settingsBtn, crTxt, shTxt, null, charSelectBtn);
+            view.WireReferences(
+                continueBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, null, settingsBtn,
+                crTxt, shTxt, null, charSelectBtn, newGameBtn, loadGameBtn, quitBtn);
+        }
+
+        private static void SetNormalizedMenuBoxRef(GameObject go, float x1, float y1, float x2, float y2, float refW, float refH)
+        {
+            var rt = go.GetComponent<RectTransform>();
+            if (rt == null) rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(x1 / refW, 1f - (y2 / refH));
+            rt.anchorMax = new Vector2(x2 / refW, 1f - (y1 / refH));
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private static TMP_Text CreateNormalizedMenuCounterRef(
+            string name, Transform parent,
+            float x1, float y1, float x2, float y2, float refW, float refH,
+            string defaultText, float fontSize, Color textColor, TextAlignmentOptions align)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            SetNormalizedMenuBoxRef(go, x1, y1, x2, y2, refW, refH);
+
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = defaultText;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = textColor;
+            tmp.alignment = align;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 14f;
+            tmp.fontSizeMax = fontSize;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        private static UnityEngine.UI.Button CreateExactMainMenuButtonRef(
+            string name, Transform parent,
+            float x1, float y1, float x2, float y2, float refW, float refH,
+            Sprite exactSprite, bool includeBottomLabelHitbox)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            SetNormalizedMenuBoxRef(go, x1, y1, x2, y2, refW, refH);
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = exactSprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.08f, 1.10f, 1.12f, 1f);
+            cb.pressedColor = new Color(0.76f, 0.82f, 0.88f, 1f);
+            cb.selectedColor = Color.white;
+            cb.fadeDuration = 0.06f;
+            btn.colors = cb;
+
+            if (includeBottomLabelHitbox)
+            {
+                var hitGo = new GameObject("LabelHitbox");
+                hitGo.transform.SetParent(go.transform, false);
+                var hitRt = hitGo.AddComponent<RectTransform>();
+                hitRt.anchorMin = new Vector2(-0.14f, -0.28f);
+                hitRt.anchorMax = new Vector2(1.14f, 0f);
+                hitRt.offsetMin = Vector2.zero;
+                hitRt.offsetMax = Vector2.zero;
+                var hitImg = hitGo.AddComponent<UnityEngine.UI.Image>();
+                hitImg.color = new Color(0f, 0f, 0f, 0f);
+                hitImg.raycastTarget = true;
+            }
+
+            return btn;
         }
 
         private static void SetNormalizedMenuBox1080(GameObject go, float x1, float y1, float x2, float y2)

@@ -104,8 +104,16 @@ namespace AstroCore.SaveSystem
 
         public GameSettingsData Settings { get; private set; } = new GameSettingsData();
         public OfflineRewardResult PendingOfflineReward { get; private set; }
+        public bool HasSaveFile => File.Exists(SaveFilePath);
 
         public event Action<OfflineRewardResult> OnOfflineRewardReady;
+
+        public bool ReloadSavedGameFromDisk()
+        {
+            if (!File.Exists(SaveFilePath)) return false;
+            LoadOrInitialize();
+            return true;
+        }
 
         private void Awake()
         {
