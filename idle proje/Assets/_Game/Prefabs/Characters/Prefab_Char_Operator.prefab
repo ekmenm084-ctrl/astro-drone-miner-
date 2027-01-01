@@ -527,6 +527,7 @@ MonoBehaviour:
   twoHandedHeavyCarry: 0
   hasHeldLeftProp: 1
   hasHeldRightProp: 0
+  useImportedWalkClip: 1
   currentMode: 0
 --- !u!1 &7301073012459325219
 GameObject:

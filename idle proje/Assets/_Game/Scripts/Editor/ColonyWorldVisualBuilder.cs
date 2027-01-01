@@ -281,6 +281,7 @@ namespace AstroCore.EditorTools
         public static void UpgradeColonyBuildingsInScene(Scene scene, Dictionary<string, Material> m)
         {
             cachedAutoMinerPrefab = null;
+            cachedTransitRocketPrefab = null;
             cachedOrePrefabs[0] = null;
             cachedOrePrefabs[1] = null;
             cachedOrePrefabs[2] = null;
@@ -1570,34 +1571,41 @@ namespace AstroCore.EditorTools
         {
             ClearChildren(launchpad.transform);
 
-            Prim("PadBase", PrimitiveType.Cylinder, launchpad.transform, new Vector3(0f, 0.10f, 0f), Vector3.zero, new Vector3(4.05f, 0.10f, 4.05f), m["SlateTrim"]);
-            Prim("PadHazardRing", PrimitiveType.Cylinder, launchpad.transform, new Vector3(0f, 0.14f, 0f), Vector3.zero, new Vector3(3.82f, 0.055f, 3.82f), m["GlowGold"]);
-            MeshPart("GantryPillar", meshes["BevelBox_Unit"], launchpad.transform, new Vector3(-1.22f, 1.60f, 0f), Vector3.zero, new Vector3(0.48f, 2.90f, 0.56f), m["HabitatOrange"]);
-            MeshPart("UmbilicalArm", meshes["BevelBox_Unit"], launchpad.transform, new Vector3(-0.68f, 2.32f, 0f), Vector3.zero, new Vector3(0.88f, 0.18f, 0.24f), m["AlloySilver"]);
+            GameObject rocketPrefab = EnsureBlenderTransitRocketPrefab();
+            Transform rocketTransformRef = null;
 
-            var rocket = new GameObject("CargoRocket");
-            rocket.transform.SetParent(launchpad.transform, false);
-            rocket.transform.localPosition = new Vector3(0.20f, 0.32f, 0f);
-
-            Prim("FuselageLower", PrimitiveType.Cylinder, rocket.transform, new Vector3(0f, 0.72f, 0f), Vector3.zero, new Vector3(1.04f, 0.68f, 1.04f), m["CeramicWhite"]);
-            Prim("FuselageBand",  PrimitiveType.Cylinder, rocket.transform, new Vector3(0f, 1.42f, 0f), Vector3.zero, new Vector3(1.08f, 0.14f, 1.08f), m["HabitatCobalt"]);
-            Prim("NoseCone",      PrimitiveType.Sphere,   rocket.transform, new Vector3(0f, 2.08f, 0f), Vector3.zero, new Vector3(0.96f, 1.05f, 0.96f), m["HabitatOrange"]);
-            Prim("CockpitWindow", PrimitiveType.Sphere,   rocket.transform, new Vector3(0f, 1.68f, -0.44f), Vector3.zero, new Vector3(0.36f, 0.36f, 0.18f), m["GlowCyan"]);
-            Prim("IonThruster",   PrimitiveType.Cylinder, rocket.transform, new Vector3(0f, 0.02f, 0f), Vector3.zero, new Vector3(0.64f, 0.16f, 0.64f), m["GlowCyan"]);
-
-            for (int f = 0; f < 3; f++)
+            if (rocketPrefab != null)
             {
-                var finPivot = new GameObject($"RocketFin_{f}");
-                finPivot.transform.SetParent(rocket.transform, false);
-                finPivot.transform.localRotation = Quaternion.Euler(0f, f * 120f, 0f);
-                MeshPart("FinWing", meshes["BevelBox_Unit"], finPivot.transform, new Vector3(0.60f, 0.36f, 0f), new Vector3(0f, 0f, 18f), new Vector3(0.46f, 0.72f, 0.12f), m["HabitatOrange"]);
+                var assembly = (GameObject)PrefabUtility.InstantiatePrefab(rocketPrefab);
+                assembly.name = "TransitRocketAssembly";
+                assembly.transform.SetParent(launchpad.transform, false);
+                assembly.transform.localPosition = Vector3.zero;
+                // Ön yüz ("GEÇİŞ 01 / TRANSIT" ve kokpit camı) oyuncunun çıkış yaptığı Ana Üs avlusuna bakar
+                assembly.transform.localRotation = Quaternion.Euler(0f, 135f, 0f);
+                assembly.transform.localScale = Vector3.one * 0.92f;
+
+                rocketTransformRef = FindDeepChild(assembly.transform, "RocketVesselRoot");
+                if (rocketTransformRef == null)
+                {
+                    rocketTransformRef = assembly.transform;
+                }
+            }
+            else
+            {
+                // Güvenli yedek (FBX eksikse)
+                Prim("PadBase", PrimitiveType.Cylinder, launchpad.transform, new Vector3(0f, 0.10f, 0f), Vector3.zero, new Vector3(4.05f, 0.10f, 4.05f), m["SlateTrim"]);
+                var rocket = new GameObject("CargoRocket");
+                rocket.transform.SetParent(launchpad.transform, false);
+                rocket.transform.localPosition = new Vector3(0.20f, 0.32f, 0f);
+                Prim("FuselageLower", PrimitiveType.Cylinder, rocket.transform, new Vector3(0f, 0.72f, 0f), Vector3.zero, new Vector3(1.04f, 0.68f, 1.04f), m["CeramicWhite"]);
+                rocketTransformRef = rocket.transform;
             }
 
             var so = new SerializedObject(launchpad);
-            so.FindProperty("rocketTransform").objectReferenceValue = rocket.transform;
+            so.FindProperty("rocketTransform").objectReferenceValue = rocketTransformRef;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            EnsureBoxCollider(launchpad.gameObject, new Vector3(0f, 1.4f, 0f), new Vector3(3.8f, 2.8f, 3.8f));
+            EnsureBoxCollider(launchpad.gameObject, new Vector3(0f, 2.75f, 0f), new Vector3(4.1f, 5.6f, 4.1f));
             EditorUtility.SetDirty(launchpad.gameObject);
         }
 
@@ -1613,7 +1621,7 @@ namespace AstroCore.EditorTools
             LaunchpadStation padSt = Object.FindAnyObjectByType<LaunchpadStation>();
             if (padSt != null)
             {
-                AttachSingleWorldBar(padSt.transform, new Vector3(0f, 3.65f, 0f), worldBarBg, "Geçiş Roketi");
+                AttachSingleWorldBar(padSt.transform, new Vector3(0f, 6.45f, 0f), worldBarBg, "Geçiş Roketi");
             }
 
             ColonyBaseController baseCtrl = Object.FindAnyObjectByType<ColonyBaseController>();
@@ -1635,6 +1643,11 @@ namespace AstroCore.EditorTools
         private const string BlenderAutoMinerMatDir = "Assets/_Game/Art/Materials/Buildings/AutoMiner";
         private const string BlenderAutoMinerPrefabPath = "Assets/_Game/Prefabs/Buildings/Prefab_AutoMinerRig.prefab";
         private static GameObject cachedAutoMinerPrefab;
+
+        private const string BlenderTransitRocketFbxPath = "Assets/_Game/Art/Models/Buildings/TransitRocket_Blender.fbx";
+        private const string BlenderTransitRocketMatDir = "Assets/_Game/Art/Materials/Buildings/TransitRocket";
+        private const string BlenderTransitRocketPrefabPath = "Assets/_Game/Prefabs/Buildings/Prefab_TransitRocket.prefab";
+        private static GameObject cachedTransitRocketPrefab;
 
         private const string BlenderOreMatDir = "Assets/_Game/Art/Materials/Ores";
         private static readonly string[] BlenderOreFbxPaths =
@@ -1849,6 +1862,119 @@ namespace AstroCore.EditorTools
             cachedAutoMinerPrefab = PrefabUtility.SaveAsPrefabAsset(root, BlenderAutoMinerPrefabPath);
             Object.DestroyImmediate(root);
             return cachedAutoMinerPrefab;
+        }
+
+        private static Dictionary<string, Material> EnsureBlenderTransitRocketMaterials()
+        {
+            EnsureFolder("Assets/_Game/Art/Materials");
+            EnsureFolder("Assets/_Game/Art/Materials/Buildings");
+            EnsureFolder(BlenderTransitRocketMatDir);
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            // TRANSIT_01_Rocket_v2.blend dosyasındaki 11 orijinal Blender materyalinin 1:1 URP PBR / Cam / HDR Neon karşılıkları
+            var specs = new (string name, Color baseCol, float metallic, float roughness, float clearCoat, Color emission, float emissionStrength, bool transparent)[]
+            {
+                ("Dark_Anthracite",      new Color(0.2039f, 0.2314f, 0.2627f, 1.00f), 0.86f, 0.42f, 0.12f, Color.black, 0.00f, false),
+                ("Decal_Dark",           new Color(0.1451f, 0.1686f, 0.1922f, 1.00f), 0.25f, 0.45f, 0.10f, Color.black, 0.00f, false),
+                ("Engine_Metal",         new Color(0.2667f, 0.2941f, 0.3137f, 1.00f), 0.92f, 0.34f, 0.15f, Color.black, 0.00f, false),
+                ("Ivory_Hull",           new Color(0.8980f, 0.8824f, 0.8353f, 1.00f), 0.22f, 0.34f, 0.32f, Color.black, 0.00f, false),
+                ("Light_Metal",          new Color(0.6824f, 0.7216f, 0.7529f, 1.00f), 0.82f, 0.30f, 0.25f, Color.black, 0.00f, false),
+                ("Nozzle_Inner",         new Color(0.0706f, 0.0824f, 0.0941f, 1.00f), 0.88f, 0.58f, 0.00f, Color.black, 0.00f, false),
+                ("Orange_Beacon_Glow",   new Color(1.0000f, 0.5490f, 0.1804f, 1.00f), 0.00f, 0.15f, 0.00f, new Color(1.0000f, 0.5490f, 0.1804f), 4.50f, false),
+                ("Orange_Panel",         new Color(0.8471f, 0.4706f, 0.1961f, 1.00f), 0.28f, 0.32f, 0.38f, Color.black, 0.00f, false),
+                ("Slate_Armor",          new Color(0.3922f, 0.4471f, 0.4941f, 1.00f), 0.78f, 0.36f, 0.18f, Color.black, 0.00f, false),
+                ("Turquoise_Dome_Glass", new Color(0.2588f, 0.8471f, 0.9098f, 0.68f), 0.08f, 0.07f, 0.90f, new Color(0.2588f, 0.8471f, 0.9098f), 0.65f, true),
+                ("Turquoise_Pipe",       new Color(0.2235f, 0.7882f, 0.8471f, 1.00f), 0.25f, 0.16f, 0.85f, new Color(0.2235f, 0.7882f, 0.8471f), 1.90f, false),
+            };
+
+            var dict = new Dictionary<string, Material>(specs.Length);
+            foreach (var s in specs)
+            {
+                string path = $"{BlenderTransitRocketMatDir}/{s.name}.mat";
+                Material mat = LoadOrCreateMat(path, lit);
+                float smoothness = Mathf.Clamp01(1f - s.roughness);
+
+                if (s.transparent)
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                    if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+                    if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                    if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+                    if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+                    mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.renderQueue = (int)RenderQueue.Transparent;
+                }
+                else
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+                    if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+                    mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.renderQueue = (int)RenderQueue.Geometry;
+                }
+
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", s.baseCol);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", s.baseCol);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", s.metallic);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+
+                if (s.clearCoat > 0.05f && mat.HasProperty("_ClearCoatMask"))
+                {
+                    mat.SetFloat("_ClearCoat", 1f);
+                    mat.SetFloat("_ClearCoatMask", s.clearCoat);
+                    if (mat.HasProperty("_ClearCoatSmoothness")) mat.SetFloat("_ClearCoatSmoothness", Mathf.Clamp01(smoothness + 0.12f));
+                    mat.EnableKeyword("_CLEARCOAT");
+                }
+
+                if (s.emissionStrength > 0.01f)
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", s.emission * s.emissionStrength);
+                }
+                else
+                {
+                    mat.DisableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.black);
+                }
+
+                EditorUtility.SetDirty(mat);
+                dict[s.name] = mat;
+            }
+            return dict;
+        }
+
+        private static GameObject EnsureBlenderTransitRocketPrefab()
+        {
+            if (cachedTransitRocketPrefab != null) return cachedTransitRocketPrefab;
+
+            EnsureFolder("Assets/_Game/Prefabs");
+            EnsureFolder("Assets/_Game/Prefabs/Buildings");
+
+            AssetDatabase.ImportAsset(BlenderTransitRocketFbxPath, ImportAssetOptions.ForceUpdate);
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(BlenderTransitRocketFbxPath);
+            if (fbx == null)
+            {
+                Debug.LogError($"[ColonyWorldVisualBuilder] Blender geçiş roketi modeli bulunamadı: {BlenderTransitRocketFbxPath}");
+                return null;
+            }
+
+            Dictionary<string, Material> rMats = EnsureBlenderTransitRocketMaterials();
+
+            var root = new GameObject("Prefab_TransitRocket");
+            var modelInst = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            modelInst.name = "TransitRocketModel";
+            modelInst.transform.SetParent(root.transform, false);
+            modelInst.transform.localPosition = Vector3.zero;
+            modelInst.transform.localRotation = Quaternion.identity;
+            modelInst.transform.localScale = Vector3.one;
+
+            ApplyBlenderMaterialsRecursively(modelInst.transform, rMats);
+
+            cachedTransitRocketPrefab = PrefabUtility.SaveAsPrefabAsset(root, BlenderTransitRocketPrefabPath);
+            Object.DestroyImmediate(root);
+            return cachedTransitRocketPrefab;
         }
 
         private static Dictionary<string, Material> EnsureBlenderDroneMaterials()
