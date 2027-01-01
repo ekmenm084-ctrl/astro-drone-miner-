@@ -559,6 +559,13 @@ namespace AstroCore.Buildings
             OnBaseStateChanged?.Invoke();
         }
 
+        public void RecordAutomatedSale(double oreUnits, double silverUnits, double creditEarned)
+        {
+            if (oreUnits > 0d) totalSoldAllOre += oreUnits;
+            if (silverUnits > 0d) totalSoldSilverOre += silverUnits;
+            if (creditEarned > 0d) totalPlayerSoldCredits += creditEarned;
+        }
+
         public void RestoreFullBaseState(
             double carryIron, double carrySulfur, double carrySilver,
             double storeIron, double storeSulfur, double storeSilver,

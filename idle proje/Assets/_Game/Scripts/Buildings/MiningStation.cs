@@ -156,7 +156,21 @@ namespace AstroCore.Buildings
         public BigNumber StoredOre => storedOre;
         public bool IsOvercharged => overchargeRemaining > 0.01f;
         public float OverchargeRemainingSeconds => overchargeRemaining;
-        public bool IsStorageFull => isUnlocked && hasAutomatedRig && storedOre >= MaxCapacity;
+        public bool IsStorageFull => false;
+
+        public double UnitCreditValue => OreTier == 2
+            ? ColonyBaseController.SilverCreditValue
+            : (OreTier == 1 ? ColonyBaseController.SulfurCreditValue : ColonyBaseController.IronCreditValue);
+
+        public double AutoCreditsPerSecond
+        {
+            get
+            {
+                if (!hasAutomatedRig) return 0d;
+                double sellMult = ColonyBaseController.Instance != null ? ColonyBaseController.Instance.EffectiveCreditSellMultiplier : 1d;
+                return ProductionPerSecond * UnitCreditValue * sellMult;
+            }
+        }
 
         public BigNumber MaxCapacity => config != null ? config.GetCapacityAtLevel(level) : new BigNumber(25);
 
@@ -421,19 +435,51 @@ namespace AstroCore.Buildings
             if (!isUnlocked || !hasAutomatedRig || config == null) return;
             if (veinDepletion != null && veinDepletion.IsDepleted) return;
 
-            BigNumber cap = MaxCapacity;
-            if (storedOre >= cap) return;
-
             fractionalAccumulator += ProductionPerSecond * Time.deltaTime;
             if (fractionalAccumulator >= 1d)
             {
                 double whole = Math.Floor(fractionalAccumulator);
                 fractionalAccumulator -= whole;
 
-                BigNumber added = new BigNumber(whole);
-                storedOre = BigNumber.Min(cap, storedOre + added);
+                AutoSellMinedOre(whole);
                 OnInventoryChanged?.Invoke(this);
             }
+        }
+
+        private void AutoSellMinedOre(double oreUnits)
+        {
+            if (oreUnits < 1d || EconomyManager.Instance == null) return;
+
+            double sellMult = ColonyBaseController.Instance != null
+                ? ColonyBaseController.Instance.EffectiveCreditSellMultiplier
+                : 1d;
+            double creditEarned = Math.Max(1d, Math.Round(oreUnits * UnitCreditValue * sellMult));
+            EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(creditEarned));
+
+            // Şansa bağlı Araştırma Parçası (CrystalShards) düşüşü de otomatik bakiyeye eklenir
+            int tier = OreTier;
+            float perOreChance = tier == 2 ? 0.28f : (tier == 1 ? 0.16f : 0.08f);
+            double chanceMult = (CharacterManager.Instance != null ? CharacterManager.Instance.CrystalShardMultiplier : 1d)
+                              * (ResearchManager.Instance != null ? ResearchManager.Instance.SideCurrencyBonusMultiplier : 1d);
+            float effectiveChance = Mathf.Clamp01((float)(perOreChance * chanceMult));
+
+            int rollCount = Mathf.Clamp((int)oreUnits, 1, 8);
+            int droppedParts = 0;
+            for (int r = 0; r < rollCount; r++)
+            {
+                if (UnityEngine.Random.value <= effectiveChance)
+                {
+                    droppedParts += (tier == 2 ? 2 : 1);
+                }
+            }
+            if (droppedParts > 0)
+            {
+                EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(droppedParts));
+            }
+
+            double silverSold = tier == 2 ? oreUnits : 0d;
+            ColonyBaseController.Instance?.RecordAutomatedSale(oreUnits, silverSold, creditEarned);
+            Planets.PlanetManager.Instance?.RecordMinedProgress(oreUnits, silverSold);
         }
 
         /// <summary>

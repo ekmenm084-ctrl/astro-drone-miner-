@@ -256,12 +256,10 @@ namespace AstroCore.UI
                         prompt = $"{resName} [KİLİTLİ]  ·  Açmak için {AimedMine.UnlockCost.ToShortString()} Kredi Gerekli (F)";
                     }
                 }
-                else if (AimedMine.HasAutomatedRig && AimedMine.StoredOre.ToDouble() >= 1d)
+                else if (AimedMine.HasAutomatedRig)
                 {
-                    targetCol = backpackFull ? DotWarnColor : DotInteractColor;
-                    prompt = backpackFull
-                        ? $"ÇANTA DOLU ({baseCtrl.CarriedPlayerOre:0}/{baseCtrl.MaxPlayerCarryOre:0}) · Üsse Girip Silolara Boşalt!"
-                        : $"{resName}  [Sol Tık: +{AimedMine.StoredOre.ToShortString()} Depoyu Tek Tıkla Al · F: Yükselt]";
+                    targetCol = DotInteractColor;
+                    prompt = $"{resName}  [Oto-Satış: +{AimedMine.AutoCreditsPerSecond:0.0} Cr/sn · Sol Tık: Elle Kaz · F: Yükselt]";
                 }
                 else if (AimedMine.IsVeinDepleted)
                 {

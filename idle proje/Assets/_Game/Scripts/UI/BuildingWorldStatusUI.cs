@@ -151,26 +151,17 @@ namespace AstroCore.UI
                 else
                 {
                     if (headerText != null) headerText.text = $"{title} · Lv.{miningStation.Level}";
-                    fill = miningStation.FillRatio;
+                    fill = miningStation.VeinIntegrityRatio;
 
                     if (miningStation.IsOvercharged)
                     {
                         barCol = new Color(0.25f, 1.00f, 0.58f, 1f);
-                        if (statusText != null) statusText.text = $">> 2X HIZ ({miningStation.OverchargeRemainingSeconds:0}s) · Sol Tık: Al ({miningStation.StoredOre.ToShortString()})";
-                    }
-                    else if (miningStation.IsStorageFull)
-                    {
-                        barCol = new Color(1.00f, 0.42f, 0.28f, 1f);
-                        if (statusText != null) statusText.text = $"DEPO DOLU ({miningStation.StoredOre.ToShortString()}) · Sol Tıkla Hepsini Al!";
-                    }
-                    else if (miningStation.StoredOre.ToDouble() >= 1d)
-                    {
-                        barCol = new Color(0.26f, 0.96f, 0.64f, 1f);
-                        if (statusText != null) statusText.text = $"Depo: {miningStation.StoredOre.ToShortString()}/{miningStation.MaxCapacity.ToShortString()} · Sol Tıkla Al!";
+                        if (statusText != null) statusText.text = $">> 2X OTO-SATIŞ ({miningStation.OverchargeRemainingSeconds:0}s) · +{miningStation.AutoCreditsPerSecond:0.0} Cr/sn";
                     }
                     else
                     {
-                        if (statusText != null) statusText.text = $"{miningStation.StoredOre.ToShortString()} / {miningStation.MaxCapacity.ToShortString()} ({miningStation.ProductionPerSecond:0.0}/sn)";
+                        barCol = new Color(0.26f, 0.96f, 0.64f, 1f);
+                        if (statusText != null) statusText.text = $"Oto-Satış Aktif · +{miningStation.AutoCreditsPerSecond:0.0} Cr/sn (+Parça)";
                     }
                 }
             }

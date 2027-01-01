@@ -445,7 +445,7 @@ namespace AstroCore.UI
                         ? $"Durum: <color=#FF6B57>Damar Tükendi ({mine.VeinRegenRemainingSeconds:0}s)</color>  |  Otomasyon: <color=#8A99AA>Kurulmadı</color>"
                         : $"Damar Rezervi: <color=#58F5FF>%{pct}</color>  |  Otomasyon: <color=#8A99AA>Kurulmadı</color>";
 
-                    if (milestoneLabel != null) milestoneLabel.text = "Otomatik Kazıcı kurulduğunda bu maden kendi kendine üretim yapmaya başlar.";
+                    if (milestoneLabel != null) milestoneLabel.text = "Otomatik Kazıcı kurulduğunda kazdığı madenleri ve düşen parçaları otomatik satıp bakiyene ekler.";
                     if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(mine.VeinIntegrityRatio, 1f);
 
                     SetPrimaryButton($"+ OTOMATİK KAZICI KUR\n{mine.RigBuildCost.ToShortString()} Kredi", mine.CanAffordAutomatedRig());
@@ -455,7 +455,7 @@ namespace AstroCore.UI
                 else
                 {
                     if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()} - LV.{mine.Level}";
-                    if (statsText != null) statsText.text = $"Otomatik Kazım: <color=#58F5FF>{mine.ProductionPerSecond:0.0}/sn</color>  |  Depo: <color=#D9A754>{mine.StoredOre.ToShortString()} / {mine.MaxCapacity.ToShortString()}</color>";
+                    if (statsText != null) statsText.text = $"Oto-Kazım: <color=#58F5FF>{mine.ProductionPerSecond:0.0}/sn</color>  |  Oto-Gelir: <color=#64FF9B>+{mine.AutoCreditsPerSecond:0.0} Cr/sn</color> (+Parça)";
 
                     UpdateMilestoneBar(mine.Level);
                     var q = mine.GetUpgradeQuote(buyMode);
